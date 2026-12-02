@@ -187,14 +187,14 @@ private val PayoutDraftSaver: Saver<PayoutDraft, Any> = listSaver(
     save = {
         listOf(
             it.method.key, it.accountName, it.bankName, it.iban, it.accountNumber,
-            it.swiftBic, it.branch, it.instapayAddress
+            it.swiftBic, it.branch, it.instapayPhone
         )
     },
     restore = {
         PayoutDraft(
             method = PayoutMethodKind.fromKey(it[0])?.takeUnless { k -> k.isRetired } ?: PayoutMethodKind.BANK_ACCOUNT,
             accountName = it[1], bankName = it[2], iban = it[3], accountNumber = it[4],
-            swiftBic = it[5], branch = it[6], instapayAddress = it[7]
+            swiftBic = it[5], branch = it[6], instapayPhone = it[7]
         )
     }
 )

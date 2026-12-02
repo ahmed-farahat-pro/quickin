@@ -939,7 +939,7 @@ struct ListingCard: View {
                 .padding(.top, 1)
 
                 HStack(spacing: 4) {
-                    Text(currency.format(listing.pricePerNight))
+                    Text(ListingCardPrice.label(loc.t("listing.card.from"), price: currency.format(listing.cardPrice)))
                         .font(.system(size: 17, weight: .heavy))
                         .foregroundStyle(Color.qkBurgundy)
                     Text("/ \(loc.t("common.night"))")
@@ -1037,7 +1037,7 @@ struct CompactListingCard: View {
                         .lineLimit(1)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(currency.format(listing.pricePerNight))
+                    Text(ListingCardPrice.label(loc.t("listing.card.from"), price: currency.format(listing.cardPrice)))
                         .font(.system(size: 14, weight: .heavy))
                         .foregroundStyle(Color.qkBurgundy)
                         .lineLimit(1)

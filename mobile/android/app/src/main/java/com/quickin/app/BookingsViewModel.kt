@@ -33,7 +33,9 @@ data class ReserveUiState(
      * `code: identity_incomplete | identity_rejected`). [error] then holds the server's message,
      * which for a rejection includes the reviewer's reason.
      */
-    val identityBlock: IdentityBlock? = null
+    val identityBlock: IdentityBlock? = null,
+    /** `403 { code: "profile_incomplete" }` — mandatory profile info missing; re-read `/me`. */
+    val profileIncomplete: Boolean = false
 )
 
 /** State for the reservation DETAIL screen (`GET /api/local/bookings/:id`, with QR code). */
@@ -191,6 +193,8 @@ class BookingsViewModel(application: Application) : AndroidViewModel(application
                 val block = if (e.code == 403) IdentityBlock.from(e.errorCode) else null
                 if (e.code == 401) {
                     _reserve.value = ReserveUiState(needsSignIn = true)
+                } else if (ProfileIncompleteBlock.matches(e.code, e.errorCode)) {
+                    _reserve.value = ReserveUiState(error = humanError(e, "Could not reserve."), profileIncomplete = true)
                 } else if (block != null) {
                     _reserve.value = ReserveUiState(
                         error = humanError(e, "Could not reserve."),

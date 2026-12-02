@@ -50,6 +50,9 @@
     <string name="signup_country_select">Select your country</string>
     <string name="signup_country_search">Search countries…</string>
     <string name="signup_country_none">No countries found</string>
+    <string name="phone_country_label">Country code</string>
+    <string name="phone_country_search">Search country or code</string>
+    <string name="phone_country_none">No country matches your search</string>
     <string name="auth_email">Email</string>
     <string name="auth_password">Password</string>
     <string name="auth_confirm_password">Confirm password</string>
@@ -202,6 +205,7 @@
     <string name="view_map">Map</string>
     <string name="listing_guest_favorite">Guest favorite</string>
     <string name="listing_per_night"> / night</string>
+    <string name="listing_card_from">From %1$s</string>
     <string name="listing_new">New</string>
 
     <!-- Sort labels -->
@@ -247,6 +251,9 @@
     <!-- Host add-listing wizard (Android) -->
     <string name="property_type_cabin">Cabin</string>
     <string name="property_type_guest_house">Guest House</string>
+    <string name="property_type_studio">Studio</string>
+    <string name="property_type_loft">Loft</string>
+    <string name="property_type_cottage">Cottage</string>
     <string name="wizard_add_another">Add another listing</string>
     <string name="wizard_back">Back</string>
     <string name="wizard_next">Next</string>
@@ -948,8 +955,8 @@
     <string name="payout_method_wallet">Wallet</string>
     <string name="payout_field_account_name">Name on the account</string>
     <string name="payout_field_bank">Bank</string>
-    <string name="payout_field_instapay_address">InstaPay address</string>
-    <string name="payout_instapay_hint">Your InstaPay address, for example name@instapay or name@banquemisr.</string>
+    <string name="payout_field_instapay_phone">InstaPay phone number</string>
+    <string name="payout_instapay_hint">The mobile number your InstaPay account is registered to. We use the name on your profile.</string>
     <string name="payout_save">Save payout method</string>
     <string name="payout_saving">Saving…</string>
     <string name="payout_change">Change payout method</string>
@@ -970,7 +977,7 @@
     <string name="payout_bank_hint">Enter your IBAN or your account number — either one is enough, and both is better.</string>
     <string name="payout_placeholder_account_name">As it appears on the account</string>
     <string name="payout_placeholder_bank">e.g. Banque Misr</string>
-    <string name="payout_placeholder_instapay_address">name@instapay</string>
+    <string name="payout_placeholder_instapay_phone">01012345678</string>
     <string name="settings_id_none">Not on file</string>
     <string name="id_change_request">Request a change</string>
     <string name="id_change_explainer">Your ID number can only be changed by request, with a photo of the document.</string>
@@ -1123,6 +1130,7 @@
     <!-- The requesting guest on a host's reservation card. The fallback stands in when the
          guest's account has been deleted, so the row never renders nameless. -->
     <string name="host_booking_guest_fallback">Guest</string>
+    <string name="host_booking_guest_phone">Guest phone</string>
 
     <!-- Guest reservation status filter (Bookings). "All" reuses filter_all. -->
     <string name="reservation_filter_pending">Pending approval</string>
@@ -1245,4 +1253,11 @@
     <string name="signup_address_required">Enter your address.</string>
     <string name="signup_field_too_long">Keep this under %1$d characters.</string>
     <string name="signup_account_incomplete">Enter your name, a valid email and a password typed the same twice to continue.</string>
+    <!-- Complete your profile (every account, 2026-12-02) -->
+    <string name="profile_gate_title">Complete your profile</string>
+    <string name="profile_gate_message">Please complete your profile information to continue using the application. Some features will remain unavailable until all required information is provided.</string>
+    <string name="profile_gate_full_name">Full name</string>
+    <string name="profile_gate_submit">Save and continue</string>
+    <string name="profile_gate_escape_guest">My trips</string>
+    <string name="profile_gate_escape_host">My reservations</string>
 </resources>

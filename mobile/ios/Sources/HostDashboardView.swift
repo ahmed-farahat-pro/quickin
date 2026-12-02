@@ -457,6 +457,25 @@ struct HostRequestCard: View {
             Label(booking.dateRangeText, systemImage: "calendar")
                 .font(.subheadline)
                 .foregroundStyle(Color.qkInk)
+            // Released by the server only once the booking is confirmed — nil on a
+            // pending request, so this row simply isn't there until then.
+            if let phone = booking.guestPhoneText, let url = booking.guestPhoneURL {
+                Link(destination: url) {
+                    Label {
+                        Text("\(L.t("host.booking.guestPhone")): ")
+                            .foregroundStyle(Color.qkMuted)
+                        // Digits stay left-to-right even in the Arabic layout.
+                        + Text(verbatim: "\u{2066}\(phone)\u{2069}")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(Color.qkBurgundy)
+                    } icon: {
+                        Image(systemName: "phone.fill")
+                            .foregroundStyle(Color.qkBurgundy)
+                    }
+                    .font(.subheadline)
+                }
+                .accessibilityLabel("\(L.t("host.booking.guestPhone")) \(phone)")
+            }
             HStack {
                 Label("\(booking.guests) guest\(booking.guests == 1 ? "" : "s")", systemImage: "person.2.fill")
                     .foregroundStyle(Color.qkMuted)

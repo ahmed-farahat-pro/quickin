@@ -157,6 +157,12 @@ struct RootView: View {
                 CompleteAccountView()
                     .transition(.opacity)
                     .zIndex(50)
+            } else if !showSplash, auth.isAuthenticated, auth.user?.profile.needsCompletion == true {
+                // Every account (2026-12-02): missing name / phone / ID / host
+                // payout holds the user on "Complete your profile" until saved.
+                CompleteProfileView()
+                    .transition(.opacity)
+                    .zIndex(50)
             }
 
             // The first-launch tour and the host tour (`GuideRules`), above the
@@ -167,6 +173,7 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: auth.user?.identity.needsCompletion)
+        .animation(.easeInOut(duration: 0.25), value: auth.user?.profile.needsCompletion)
         .animation(.easeInOut(duration: 0.25), value: guide.isActive)
         // The guide moves between tabs as its steps need them.
         .onChange(of: guide.requestedTab) { _, tab in
@@ -198,6 +205,7 @@ struct RootView: View {
         showSplash
             || DebugRoute.suppressGuide
             || auth.user?.identity.needsCompletion == true
+            || auth.user?.profile.needsCompletion == true
             || push.shouldPromptForPermission
             || deepLink.route != nil
     }

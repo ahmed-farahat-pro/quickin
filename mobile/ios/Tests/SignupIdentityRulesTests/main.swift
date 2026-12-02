@@ -46,7 +46,7 @@ check(rejected?.isRejected == true, "rejected + required → rejection notice")
 check(rejected?.rejectionNote == "Photo blurry", "the reason is trimmed and surfaced")
 
 let oldRejected = decode(#"{"identity_required":false,"identity_complete":true,"verification_status":"rejected","verification_note":"x"}"#)
-check(oldRejected?.isRejected == false, "a pre-cutover account is never held by the signup rule")
+check(oldRejected?.isRejected == true, "a rejected ID blocks booking for every account (2026-12-02)")
 
 let weird = decode(#"{"identity_required":true,"identity_complete":true,"verification_status":"WAT"}"#)
 check(weird?.status == "unverified", "an unknown status reads as unverified")

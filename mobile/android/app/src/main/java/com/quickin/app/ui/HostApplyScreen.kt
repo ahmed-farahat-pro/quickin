@@ -303,15 +303,14 @@ fun HostApplyScreen(
                     )
                 }
                 if (HostApplicationRules.PHONE in askedFields) {
-                    HostApplyField(
+                    PhoneCountryField(
                         value = phone,
                         onValueChange = { phone = it },
                         label = stringResource(R.string.host_apply_phone),
-                        icon = Icons.Filled.Phone,
                         enabled = !busy,
-                        keyboardType = KeyboardType.Phone,
                         isError = errors.containsKey(HostApplicationRules.PHONE),
-                        errorText = errors[HostApplicationRules.PHONE]
+                        supportingText = errors[HostApplicationRules.PHONE],
+                        errorColor = HostApplyErrorRed
                     )
                 }
 

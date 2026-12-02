@@ -50,16 +50,29 @@ enum ListingGeoPolicy {
         let code: ProblemCode
         let scope: String
 
-        /// What the host reads under the map.
+        /// What the host reads under the map, in the active app language. The
+        /// country / area named in it is shown in that language too.
+        @MainActor
         var message: String {
             switch code {
             case .outOfRange:
-                return "That isn't a valid spot on the map. Tap the map again to place the pin."
+                return L.t("listing.geo.outOfRange")
             case .outsideCountry:
-                return "This pin is outside \(scope) — guests will see your place there on the map. Move the pin, or change the country."
+                return String(format: L.t("listing.geo.outsideCountry"), Self.localizedCountry(scope))
             case .outsideRegion:
-                return "This pin is outside \(scope) — guests browsing that area will see your place here. Move the pin, or change the area."
+                return String(format: L.t("listing.geo.outsideRegion"), ListingFormOptions.regionLabel(scope))
             }
+        }
+
+        /// The English country name as the active language writes it.
+        @MainActor
+        private static func localizedCountry(_ english: String) -> String {
+            let en = Locale(identifier: "en_US")
+            let ui = Locale(identifier: LocalizationManager.shared.lang.localeIdentifier)
+            guard let code = Locale.Region.isoRegions.map(\.identifier).first(where: {
+                en.localizedString(forRegionCode: $0) == english
+            }) else { return english }
+            return ui.localizedString(forRegionCode: code) ?? english
         }
     }
 

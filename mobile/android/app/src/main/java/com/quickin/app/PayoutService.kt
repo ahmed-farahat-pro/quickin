@@ -63,7 +63,7 @@ data class PayoutDraft(
     val accountNumber: String = "",
     val swiftBic: String = "",
     val branch: String = "",
-    val instapayAddress: String = ""
+    val instapayPhone: String = ""
 )
 
 /**
@@ -101,13 +101,14 @@ object PayoutService {
      */
     fun toJson(draft: PayoutDraft): JSONObject = JSONObject().apply {
         put("method", draft.method.key)
-        put("account_name", draft.accountName)
+        // InstaPay asks for no name — the server uses the profile's.
+        put("account_name", if (draft.method == PayoutMethodKind.INSTAPAY) "" else draft.accountName)
         put("bank_name", draft.bankName)
         put("iban", draft.iban)
         put("account_number", draft.accountNumber)
         put("swift_bic", draft.swiftBic)
         put("branch", draft.branch)
-        put("instapay_address", draft.instapayAddress)
+        put("instapay_phone", draft.instapayPhone)
     }
 
     /** Removes the host's payout method. Idempotent on the server. */

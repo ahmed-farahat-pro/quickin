@@ -78,7 +78,9 @@ struct AccountIdentity: Codable, Equatable {
 
     /// The signup document was rejected: show the reason, offer a re-upload,
     /// and expect bookings to be refused until one is filed.
-    var isRejected: Bool { required && status == "rejected" }
+    /// Since 2026-12-02 this holds for EVERY account, not only post-cutover
+    /// ones — the backend refuses a booking on a rejected ID for anyone.
+    var isRejected: Bool { status == "rejected" }
 
     /// The reason to show beside a rejection (nil when there isn't one).
     var rejectionNote: String? { isRejected ? note : nil }

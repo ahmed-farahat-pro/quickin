@@ -101,6 +101,10 @@ struct Listing: Codable, Identifiable, Hashable {
     /// the detail screen then hides the "Hosted by" row.
     let hostName: String?
     let pricePerNight: Double
+    /// Search/wishlist reads only: the lowest guest nightly price over the searched stay or
+    /// the next 12 months, available nights first. `nil` on other reads. Cards read
+    /// `cardPrice`, never this directly.
+    let fromPrice: Double?
     let currency: String?
     let bedrooms: Int?
     let beds: Int?
@@ -204,6 +208,7 @@ struct Listing: Codable, Identifiable, Hashable {
         case resortId = "resort_id"
         case propertyType = "property_type"
         case pricePerNight = "price_per_night"
+        case fromPrice = "from_price"
         case maxGuests = "max_guests"
         case isGuestFavorite = "is_guest_favorite"
         case listingCode = "listing_code"
@@ -243,6 +248,7 @@ struct Listing: Codable, Identifiable, Hashable {
         hostId = try c.decodeIfPresent(String.self, forKey: .hostId)
         hostName = try c.decodeIfPresent(String.self, forKey: .hostName)
         pricePerNight = try c.decode(Double.self, forKey: .pricePerNight)
+        fromPrice = try c.decodeIfPresent(Double.self, forKey: .fromPrice)
         currency = try c.decodeIfPresent(String.self, forKey: .currency)
         bedrooms = try c.decodeIfPresent(Int.self, forKey: .bedrooms)
         beds = try c.decodeIfPresent(Int.self, forKey: .beds)
@@ -683,6 +689,10 @@ struct HostBooking: Codable, Identifiable, Hashable {
     /// it. The card falls back to a generic "Guest" so it is never nameless
     /// (the fallback lives in the view: `L.t` is main-actor isolated).
     let guestName: String?
+    /// The guest's phone, from the host-only `guest_phone` column. The backend
+    /// releases it only once the booking is confirmed/completed, so it is `nil` on
+    /// every pending request — render it when present, never re-derive the rule.
+    let guestPhone: String?
     let checkIn: String
     let checkOut: String
     let guests: Int
@@ -706,6 +716,7 @@ struct HostBooking: Codable, Identifiable, Hashable {
     enum CodingKeys: String, CodingKey {
         case id, title, location, guests, status
         case guestName = "guest_name"
+        case guestPhone = "guest_phone"
         case reservationCode = "reservation_code"
         case checkIn = "check_in"
         case checkOut = "check_out"
@@ -753,6 +764,19 @@ struct HostBooking: Codable, Identifiable, Hashable {
 
     var dateRangeText: String {
         Booking.format(checkIn: checkIn, checkOut: checkOut)
+    }
+
+    /// Trimmed guest phone, or `nil` when the server withheld it (pending) or the
+    /// guest never set one.
+    var guestPhoneText: String? {
+        let p = guestPhone?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (p?.isEmpty == false) ? p : nil
+    }
+
+    /// `tel:` link for the guest phone — whitespace stripped. `nil` without one.
+    var guestPhoneURL: URL? {
+        guard let p = guestPhoneText else { return nil }
+        return URL(string: "tel:\(p.filter { !$0.isWhitespace })")
     }
 }
 
@@ -2822,4 +2846,10 @@ enum CalendarPriceChange {
     case reset
     /// Pin this raw nightly rate on every selected day.
     case set(Double)
+}
+
+extension Listing {
+    /// What a card prints after "From": the lowest night, else the base rate.
+    /// See ListingCardPrice.swift.
+    var cardPrice: Double { ListingCardPrice.value(fromPrice: fromPrice, base: pricePerNight) }
 }

@@ -162,7 +162,7 @@ final class SignupFlowModel: ObservableObject {
             accountNumber: draft.accountNumber,
             swiftBic: draft.swiftBic,
             branch: draft.branch,
-            instapayAddress: draft.instapayAddress
+            instapayPhone: draft.instapayPhone
         )
     }
 }
@@ -569,7 +569,7 @@ struct SignupFlowView<Account: View>: View {
         .onChange(of: draft.wrappedValue.accountName) { _, _ in model.errors[errorKey] = nil }
         .onChange(of: draft.wrappedValue.iban) { _, _ in model.errors[errorKey] = nil }
         .onChange(of: draft.wrappedValue.accountNumber) { _, _ in model.errors[errorKey] = nil }
-        .onChange(of: draft.wrappedValue.instapayAddress) { _, _ in model.errors[errorKey] = nil }
+        .onChange(of: draft.wrappedValue.instapayPhone) { _, _ in model.errors[errorKey] = nil }
     }
 
     // MARK: Navigation

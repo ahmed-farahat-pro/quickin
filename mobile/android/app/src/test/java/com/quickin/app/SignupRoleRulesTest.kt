@@ -17,13 +17,13 @@ class SignupRoleRulesTest {
         accountName = " Kareem Adel ",
         bankName = "CIB",
         iban = "EG380019000500000000263180002",
-        instapayAddress = "leftover@instapay"
+        instapayPhone = "01099999999"
     )
     private val instapay = PayoutDraft(
         method = PayoutMethodKind.INSTAPAY,
         accountName = "Kareem Adel",
         bankName = "leftover bank",
-        instapayAddress = " kareem@instapay "
+        instapayPhone = " 01012345678 "
     )
 
     // ---- steps -----------------------------------------------------------------------------
@@ -200,7 +200,8 @@ class SignupRoleRulesTest {
         assertFalse(SignupRoleRules.destinationComplete(bank.copy(bankName = "")))
         assertFalse(SignupRoleRules.destinationComplete(bank.copy(accountName = "K")))
         assertTrue(SignupRoleRules.destinationComplete(instapay))
-        assertFalse(SignupRoleRules.destinationComplete(instapay.copy(instapayAddress = " ")))
+        assertFalse(SignupRoleRules.destinationComplete(instapay.copy(instapayPhone = " ")))
+        assertTrue(SignupRoleRules.destinationComplete(instapay.copy(accountName = "")))
         assertFalse(SignupRoleRules.destinationComplete(bank.copy(method = PayoutMethodKind.WALLET)))
     }
 
@@ -231,9 +232,9 @@ class SignupRoleRulesTest {
     }
 
     @Test
-    fun instapayBodySendsOnlyTheAddress() {
+    fun instapayBodySendsOnlyThePhone() {
         assertEquals(
-            mapOf("method" to "instapay", "account_name" to "Kareem Adel", "instapay_address" to "kareem@instapay"),
+            mapOf("method" to "instapay", "instapay_phone" to "01012345678"),
             SignupRoleRules.destinationBody(instapay)
         )
     }

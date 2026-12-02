@@ -192,7 +192,7 @@ private fun SavedListingCard(
                     }
                 }
                 Row(modifier = Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(listing.priceText, fontWeight = FontWeight.Bold, color = Burgundy, fontSize = 16.sp)
+                    Text(stringResource(R.string.listing_card_from, listing.cardPriceText), fontWeight = FontWeight.Bold, color = Burgundy, fontSize = 16.sp)
                     Text(stringResource(R.string.listing_per_night), color = Muted, fontSize = 14.sp)
                 }
             }

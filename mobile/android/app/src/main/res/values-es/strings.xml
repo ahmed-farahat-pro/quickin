@@ -33,6 +33,9 @@
     <string name="signup_country_select">Seleccione su país</string>
     <string name="signup_country_search">Buscar países…</string>
     <string name="signup_country_none">No se encontraron países</string>
+    <string name="phone_country_label">Código de país</string>
+    <string name="phone_country_search">Busca un país o código</string>
+    <string name="phone_country_none">Ningún país coincide con tu búsqueda</string>
     <string name="auth_email">Correo electrónico</string>
     <string name="auth_password">Contraseña</string>
     <string name="auth_confirm_password">Confirmar contraseña</string>
@@ -167,6 +170,7 @@
     <string name="view_map">Mapa</string>
     <string name="listing_guest_favorite">Favorito de los huéspedes</string>
     <string name="listing_per_night"> / noche</string>
+    <string name="listing_card_from">Desde %1$s</string>
     <string name="listing_new">Nuevo</string>
     <string name="sort_recommended">Recomendado</string>
     <string name="sort_price_low">Precio ↑</string>
@@ -834,8 +838,8 @@
     <string name="payout_method_wallet">Monedero</string>
     <string name="payout_field_account_name">Nombre del titular</string>
     <string name="payout_field_bank">Banco</string>
-    <string name="payout_field_instapay_address">Dirección de InstaPay</string>
-    <string name="payout_instapay_hint">Tu dirección de InstaPay, por ejemplo nombre@instapay o nombre@banquemisr.</string>
+    <string name="payout_field_instapay_phone">Teléfono de InstaPay</string>
+    <string name="payout_instapay_hint">El número de móvil con el que está registrada tu cuenta de InstaPay. Usamos el nombre de tu perfil.</string>
     <string name="payout_save">Guardar método de cobro</string>
     <string name="payout_saving">Guardando…</string>
     <string name="payout_change">Cambiar método de cobro</string>
@@ -856,7 +860,7 @@
     <string name="payout_bank_hint">Introduce tu IBAN o tu número de cuenta: con uno basta, y con ambos mejor.</string>
     <string name="payout_placeholder_account_name">Tal como aparece en la cuenta</string>
     <string name="payout_placeholder_bank">p. ej. Banque Misr</string>
-    <string name="payout_placeholder_instapay_address">nombre@instapay</string>
+    <string name="payout_placeholder_instapay_phone">01012345678</string>
     <string name="settings_id_none">No registrado</string>
     <string name="id_change_request">Solicitar un cambio</string>
     <string name="id_change_explainer">Tu número de identidad solo puede cambiarse mediante solicitud, con una foto del documento.</string>
@@ -1002,6 +1006,7 @@
     <string name="host_booking_filter_empty_all">No hay solicitudes de reserva</string>
     <string name="host_booking_filter_empty_filtered">No hay reservas en este estado.</string>
     <string name="host_booking_guest_fallback">Huésped</string>
+    <string name="host_booking_guest_phone">Teléfono del huésped</string>
 
     <!-- Filtro de estado de las reservas del huésped -->
     <string name="reservation_filter_pending">Pendiente de aprobación</string>
@@ -1124,4 +1129,11 @@
     <string name="signup_address_required">Introduce tu dirección.</string>
     <string name="signup_field_too_long">Usa menos de %1$d caracteres.</string>
     <string name="signup_account_incomplete">Introduce tu nombre, un correo válido y una contraseña escrita igual dos veces para continuar.</string>
+    <!-- Complete your profile (every account, 2026-12-02) -->
+    <string name="profile_gate_title">Completa tu perfil</string>
+    <string name="profile_gate_message">Completa la información de tu perfil para seguir usando la aplicación. Algunas funciones no estarán disponibles hasta que proporciones toda la información requerida.</string>
+    <string name="profile_gate_full_name">Nombre completo</string>
+    <string name="profile_gate_submit">Guardar y continuar</string>
+    <string name="profile_gate_escape_guest">Mis viajes</string>
+    <string name="profile_gate_escape_host">Mis reservas</string>
 </resources>

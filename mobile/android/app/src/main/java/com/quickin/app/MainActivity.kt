@@ -87,6 +87,7 @@ import com.quickin.app.ui.FormDraftsViewModel
 import com.quickin.app.ui.qkSwap
 import com.quickin.app.ui.AuthScreen
 import com.quickin.app.ui.CompleteAccountScreen
+import com.quickin.app.ui.CompleteProfileScreen
 import com.quickin.app.ui.IdentityRejectedNotice
 import com.quickin.app.ui.DisputeScreen
 import com.quickin.app.ui.EditListingScreen
@@ -344,6 +345,7 @@ private fun MainApp() {
     // Drives the "Apply to host" form (submitting spinner, inline error, submitted).
     val hostApplyState by authViewModel.hostApply.collectAsState()
     val completeIdentityState by authViewModel.completeIdentity.collectAsState()
+    val completeProfileState by authViewModel.completeProfile.collectAsState()
     // Whether an account deletion is in flight (drives the settings delete dialog's spinner).
     val deletingAccount by authViewModel.deletingAccount.collectAsState()
 
@@ -943,6 +945,11 @@ private fun MainApp() {
 
     // SIGNUP IDENTITY. A booking refused for `identity_incomplete` means the server holds this
     // account to a phone + ID our cache thought it had: flip to the blocking screen below.
+    // A booking refused for a missing profile field: the cached account is stale — re-read it so
+    // the blocking "Complete your profile" screen takes over.
+    LaunchedEffect(reserveState.profileIncomplete) {
+        if (reserveState.profileIncomplete) authViewModel.markProfileIncomplete()
+    }
     LaunchedEffect(reserveState.identityBlock) {
         if (reserveState.identityBlock == IdentityBlock.Incomplete) {
             bookingsViewModel.resetReserve()
@@ -997,6 +1004,32 @@ private fun MainApp() {
                 authViewModel.submitCompleteIdentity(phone, docType, idNumber, front, back)
             },
             onFieldEdited = authViewModel::clearCompleteIdentityFieldError,
+            onSignOut = authViewModel::logout,
+            onExitApp = { activity?.moveTaskToBack(true) }
+        )
+        return
+    }
+
+    // "Complete your profile" — BLOCKING for ANY account missing mandatory information (name, phone,
+    // ID, host payout). "My trips" / "My reservations" lifts it while the user stays on their
+    // bookings (work already in flight keeps running); leaving them brings it straight back.
+    var profileGateEscaped by remember { mutableStateOf(false) }
+    val onEscapeDestination = currentTabKey == "Trips" || showHost || selectedReservationId != null ||
+        pendingPayment != null
+    LaunchedEffect(onEscapeDestination) { if (!onEscapeDestination) profileGateEscaped = false }
+    if (authState.isAuthenticated && authState.profile.needsCompletion && !profileGateEscaped) {
+        CompleteProfileScreen(
+            profile = authState.profile,
+            isHost = isHost,
+            initialName = authState.userName.orEmpty(),
+            state = completeProfileState,
+            onSubmit = authViewModel::submitCompleteProfile,
+            onFieldEdited = authViewModel::clearCompleteProfileFieldError,
+            onOpenBookings = {
+                profileGateEscaped = true
+                if (isHost) showHost = true
+                else selectedTab = GUEST_TABS.indexOfFirst { it.key == "Trips" }.coerceAtLeast(0)
+            },
             onSignOut = authViewModel::logout,
             onExitApp = { activity?.moveTaskToBack(true) }
         )

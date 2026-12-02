@@ -140,7 +140,7 @@ final class IdentityDocumentDraft: ObservableObject {
     /// Run the same checks the API runs, filling `errors` with localized
     /// messages. Returns true when everything is in order.
     @discardableResult
-    func validate(includePhone: Bool) -> Bool {
+    func validate(includePhone: Bool, includeDocument: Bool = true) -> Bool {
         var found: [IdentityField: String] = [:]
         if includePhone {
             if phone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -149,11 +149,13 @@ final class IdentityDocumentDraft: ObservableObject {
                 found[.phone] = L.t("signupId.error.phoneFormat")
             }
         }
-        if let problem = IDNumberRules.problem(idNumber, docType: docType.rawValue) {
-            found[.idNumber] = L.t(problem.messageKey)
+        if includeDocument {
+            if let problem = IDNumberRules.problem(idNumber, docType: docType.rawValue) {
+                found[.idNumber] = L.t(problem.messageKey)
+            }
+            if frontImage == nil { found[.idFront] = L.t("signupId.error.frontRequired") }
+            if backImage == nil { found[.idBack] = L.t("signupId.error.backRequired") }
         }
-        if frontImage == nil { found[.idFront] = L.t("signupId.error.frontRequired") }
-        if backImage == nil { found[.idBack] = L.t("signupId.error.backRequired") }
         errors = found
         return found.isEmpty
     }
@@ -202,6 +204,9 @@ struct IdentityDocumentFields: View {
     @EnvironmentObject private var loc: LocalizationManager
     @ObservedObject var draft: IdentityDocumentDraft
     var showPhone: Bool = true
+    /// The document half (type, number, photos). "Complete your profile" hides
+    /// it when the account already has an ID on file.
+    var showDocument: Bool = true
     var disabled: Bool = false
 
     @State private var frontItem: PhotosPickerItem?
@@ -211,18 +216,19 @@ struct IdentityDocumentFields: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if showPhone {
-                textField(
-                    title: loc.t("signupId.phone"),
-                    text: $draft.phone,
-                    placeholder: loc.t("signupId.phone.placeholder"),
-                    systemImage: "phone",
-                    contentType: .telephoneNumber,
-                    keyboard: .phonePad,
-                    capitalization: .never,
-                    error: draft.errors[.phone]
-                )
+                VStack(alignment: .leading, spacing: 6) {
+                    PhoneCountryField(
+                        title: loc.t("signupId.phone"),
+                        phone: $draft.phone,
+                        isInvalid: draft.errors[.phone] != nil,
+                        labelStyle: .plain
+                    )
+                    errorText(draft.errors[.phone])
+                }
+                .animation(.easeInOut(duration: 0.2), value: draft.errors[.phone])
             }
 
+            if showDocument {
             VStack(alignment: .leading, spacing: 6) {
                 Text(loc.t("idChange.docType"))
                     .font(.caption).fontWeight(.semibold)
@@ -275,6 +281,7 @@ struct IdentityDocumentFields: View {
                     }
                 }
                 errorText(draft.photoError)
+            }
             }
         }
         .disabled(disabled)

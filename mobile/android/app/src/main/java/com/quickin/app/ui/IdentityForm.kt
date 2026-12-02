@@ -127,7 +127,10 @@ fun IdentityFormFields(
     enabled: Boolean,
     serverErrors: Map<String, String>,
     onFieldEdited: (field: String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** "Complete your profile" shows only the half the account is missing. */
+    showPhone: Boolean = true,
+    showDocument: Boolean = true
 ) {
     val pickFront = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) { form.front = uri; onFieldEdited(SignupIdentityRules.FIELD_ID_FRONT) }
@@ -167,7 +170,7 @@ fun IdentityFormFields(
             lineHeight = 18.sp
         )
 
-        IdentityTextField(
+        if (showPhone) PhoneCountryField(
             value = form.phone,
             onValueChange = {
                 form.phone = PhoneRules.filterInput(it)
@@ -175,13 +178,14 @@ fun IdentityFormFields(
                 onFieldEdited(SignupIdentityRules.FIELD_PHONE)
             },
             label = stringResource(R.string.identity_phone),
-            icon = Icons.Filled.Phone,
             enabled = enabled,
-            keyboardType = KeyboardType.Phone,
-            error = phoneError,
+            isError = phoneError != null,
+            supportingText = phoneError,
+            errorColor = IdentityErrorRed,
             onFocusLost = { form.phoneTouched = true }
         )
 
+        if (showDocument) {
         Text(
             stringResource(R.string.host_apply_doc_type),
             color = Ink,
@@ -241,6 +245,7 @@ fun IdentityFormFields(
                 )
                 serverErrors[SignupIdentityRules.FIELD_ID_BACK]?.let { FieldErrorText(it) }
             }
+        }
         }
     }
 }

@@ -93,12 +93,13 @@ object HostApplicationRules {
      * is certain to refuse for a missing value.
      */
     fun payoutDraftComplete(draft: PayoutDraft): Boolean {
-        if (draft.accountName.trim().length < 2) return false
         return when (draft.method) {
+            // Only a bank transfer needs a payee name; InstaPay uses the profile's.
             PayoutMethodKind.BANK_ACCOUNT ->
+                draft.accountName.trim().length >= 2 &&
                 draft.bankName.trim().length >= 2 &&
                     (draft.iban.isNotBlank() || draft.accountNumber.isNotBlank())
-            PayoutMethodKind.INSTAPAY -> draft.instapayAddress.isNotBlank()
+            PayoutMethodKind.INSTAPAY -> draft.instapayPhone.isNotBlank()
             PayoutMethodKind.WALLET -> false // retired: never savable
         }
     }

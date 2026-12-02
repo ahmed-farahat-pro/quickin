@@ -964,17 +964,12 @@ private struct HostApplicationSheet: View {
                 Divider()
             }
             if asks(.phone) {
-                field(
-                    loc.t("hostApply.phone"),
-                    systemImage: "phone.fill",
-                    placeholder: loc.t("hostApply.phone.placeholder"),
-                    text: $draft.phone,
-                    field: .phone,
-                    contentType: .telephoneNumber,
-                    keyboard: .phonePad,
-                    // Stop at a full Egyptian number rather than accepting digits
-                    // an operator could never dial.
-                    sanitize: PhoneRules.capped
+                // Any country, with a searchable code picker — the same rule as
+                // sign-up and the website; the API stores whatever it normalizes.
+                PhoneCountryField(
+                    title: loc.t("hostApply.phone"),
+                    phone: $draft.phone,
+                    isInvalid: invalidField == .phone
                 )
                 Divider()
             }
@@ -1532,8 +1527,9 @@ private struct HostApplicationSheet: View {
         }
         // The field already refuses over-long input, but a short or malformed
         // number still has to be caught before an operator tries to call it.
-        // `PhoneRules` is the Swift twin of the web's EG_MOBILE/LANDLINE regex.
-        if asks(.phone), !PhoneRules.isValid(draft.phone) {
+        // Same rule as sign-up: an Egyptian number, or any international one —
+        // the twin of the backend's `normalizePhone`.
+        if asks(.phone), !PhoneRules.isValidAccountPhone(draft.phone) {
             return (.phone, "hostApply.error.phoneFormat")
         }
         // Presence only — the server owns the IBAN / InstaPay format and its
@@ -1544,7 +1540,7 @@ private struct HostApplicationSheet: View {
             bankName: payoutDraft.bankName,
             iban: payoutDraft.iban,
             accountNumber: payoutDraft.accountNumber,
-            instapayAddress: payoutDraft.instapayAddress
+            instapayPhone: payoutDraft.instapayPhone
         ) {
             return (.payout, key)
         }

@@ -33,6 +33,9 @@
     <string name="signup_country_select">Sélectionnez votre pays</string>
     <string name="signup_country_search">Rechercher des pays…</string>
     <string name="signup_country_none">Aucun pays trouvé</string>
+    <string name="phone_country_label">Indicatif du pays</string>
+    <string name="phone_country_search">Rechercher un pays ou un indicatif</string>
+    <string name="phone_country_none">Aucun pays ne correspond à votre recherche</string>
     <string name="auth_email">E-mail</string>
     <string name="auth_password">Mot de passe</string>
     <string name="auth_confirm_password">Confirmer le mot de passe</string>
@@ -167,6 +170,7 @@
     <string name="view_map">Carte</string>
     <string name="listing_guest_favorite">Coup de cœur voyageurs</string>
     <string name="listing_per_night"> / nuit</string>
+    <string name="listing_card_from">À partir de %1$s</string>
     <string name="listing_new">Nouveau</string>
     <string name="sort_recommended">Recommandé</string>
     <string name="sort_price_low">Prix ↑</string>
@@ -834,8 +838,8 @@
     <string name="payout_method_wallet">Portefeuille</string>
     <string name="payout_field_account_name">Nom du titulaire</string>
     <string name="payout_field_bank">Banque</string>
-    <string name="payout_field_instapay_address">Adresse InstaPay</string>
-    <string name="payout_instapay_hint">Votre adresse InstaPay, par exemple nom@instapay ou nom@banquemisr.</string>
+    <string name="payout_field_instapay_phone">Téléphone InstaPay</string>
+    <string name="payout_instapay_hint">Le numéro de mobile associé à votre compte InstaPay. Nous utilisons le nom de votre profil.</string>
     <string name="payout_save">Enregistrer le moyen de versement</string>
     <string name="payout_saving">Enregistrement…</string>
     <string name="payout_change">Modifier le moyen de versement</string>
@@ -856,7 +860,7 @@
     <string name="payout_bank_hint">Saisissez votre IBAN ou votre numéro de compte — l’un suffit, les deux valent mieux.</string>
     <string name="payout_placeholder_account_name">Tel qu’il apparaît sur le compte</string>
     <string name="payout_placeholder_bank">ex. Banque Misr</string>
-    <string name="payout_placeholder_instapay_address">nom@instapay</string>
+    <string name="payout_placeholder_instapay_phone">01012345678</string>
     <string name="settings_id_none">Non renseigné</string>
     <string name="id_change_request">Demander une modification</string>
     <string name="id_change_explainer">Votre numéro de pièce d’identité ne peut être modifié que sur demande, avec une photo du document.</string>
@@ -1002,6 +1006,7 @@
     <string name="host_booking_filter_empty_all">Aucune demande de réservation</string>
     <string name="host_booking_filter_empty_filtered">Aucune réservation dans ce statut.</string>
     <string name="host_booking_guest_fallback">Voyageur</string>
+    <string name="host_booking_guest_phone">Téléphone du voyageur</string>
 
     <!-- Filtre de statut des réservations du voyageur -->
     <string name="reservation_filter_pending">En attente d\'approbation</string>
@@ -1124,4 +1129,11 @@
     <string name="signup_address_required">Saisissez votre adresse.</string>
     <string name="signup_field_too_long">Moins de %1$d caractères, s\'il vous plaît.</string>
     <string name="signup_account_incomplete">Saisissez votre nom, un e-mail valide et un mot de passe saisi deux fois à l\'identique pour continuer.</string>
+    <!-- Complete your profile (every account, 2026-12-02) -->
+    <string name="profile_gate_title">Complétez votre profil</string>
+    <string name="profile_gate_message">Veuillez compléter les informations de votre profil pour continuer à utiliser l\'application. Certaines fonctionnalités resteront indisponibles tant que toutes les informations requises ne seront pas fournies.</string>
+    <string name="profile_gate_full_name">Nom complet</string>
+    <string name="profile_gate_submit">Enregistrer et continuer</string>
+    <string name="profile_gate_escape_guest">Mes voyages</string>
+    <string name="profile_gate_escape_host">Mes réservations</string>
 </resources>

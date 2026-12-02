@@ -267,15 +267,14 @@ fun ProfileSettingsScreen(
                         onRequest = { showIdChangeSheet = true },
                         onWithdraw = onCancelIdChange
                     )
-                    SettingsField(
-                        phone,
-                        { phone = it },
-                        stringResource(
+                    PhoneCountryField(
+                        value = phone,
+                        onValueChange = { phone = it },
+                        label = stringResource(
                             if (phoneRequired) R.string.settings_phone_required_label else R.string.settings_phone
                         ),
-                        Icons.Filled.Phone,
-                        keyboardType = KeyboardType.Phone,
-                        isError = phoneError != null
+                        isError = phoneError != null,
+                        errorColor = SettingsErrorRed
                     )
                     if (phoneError != null) {
                         Text(phoneError, color = SettingsErrorRed, fontSize = 13.sp)

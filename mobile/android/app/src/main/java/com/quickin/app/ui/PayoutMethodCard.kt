@@ -17,7 +17,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Numbers
@@ -223,7 +222,9 @@ internal fun PayoutPreview(saved: HostPayoutMethod) {
             fontSize = 17.sp
         )
         Spacer(Modifier.height(10.dp))
-        PayoutPreviewRow(stringResource(R.string.payout_field_account_name), saved.accountName)
+        if (saved.kind != PayoutMethodKind.INSTAPAY) {
+            PayoutPreviewRow(stringResource(R.string.payout_field_account_name), saved.accountName)
+        }
         if (saved.kind == PayoutMethodKind.BANK_ACCOUNT) {
             if (saved.bankName.isNotBlank()) {
                 PayoutPreviewRow(stringResource(R.string.payout_field_bank), saved.bankName)
@@ -300,17 +301,17 @@ internal fun PayoutDraftFields(
             onSelected = { onChange(draft.copy(method = it)) }
         )
 
-        PayoutField(
-            value = draft.accountName,
-            onValueChange = { onChange(draft.copy(accountName = it)) },
-            label = stringResource(R.string.payout_field_account_name),
-            icon = Icons.Filled.Person,
-            enabled = enabled,
-            placeholder = stringResource(R.string.payout_placeholder_account_name)
-        )
-
         when (draft.method) {
             PayoutMethodKind.BANK_ACCOUNT -> {
+                // Only a bank transfer needs a payee name; InstaPay uses the profile's.
+                PayoutField(
+                    value = draft.accountName,
+                    onValueChange = { onChange(draft.copy(accountName = it)) },
+                    label = stringResource(R.string.payout_field_account_name),
+                    icon = Icons.Filled.Person,
+                    enabled = enabled,
+                    placeholder = stringResource(R.string.payout_placeholder_account_name)
+                )
                 PayoutField(
                     value = draft.bankName,
                     onValueChange = { onChange(draft.copy(bankName = it)) },
@@ -362,13 +363,13 @@ internal fun PayoutDraftFields(
 
             PayoutMethodKind.INSTAPAY -> {
                 PayoutField(
-                    value = draft.instapayAddress,
-                    onValueChange = { onChange(draft.copy(instapayAddress = it)) },
-                    label = stringResource(R.string.payout_field_instapay_address),
-                    icon = Icons.Filled.AlternateEmail,
+                    value = draft.instapayPhone,
+                    onValueChange = { onChange(draft.copy(instapayPhone = it)) },
+                    label = stringResource(R.string.payout_field_instapay_phone),
+                    icon = Icons.Filled.Phone,
                     enabled = enabled,
-                    placeholder = stringResource(R.string.payout_placeholder_instapay_address),
-                    keyboardType = KeyboardType.Email
+                    placeholder = stringResource(R.string.payout_placeholder_instapay_phone),
+                    keyboardType = KeyboardType.Phone
                 )
                 Text(
                     stringResource(R.string.payout_instapay_hint),
@@ -399,7 +400,7 @@ internal fun initialPayoutDraft(existing: HostPayoutMethod?): PayoutDraft {
         accountNumber = bank?.accountNumber.orEmpty(),
         swiftBic = bank?.swiftBic.orEmpty(),
         branch = bank?.branch.orEmpty(),
-        instapayAddress = existing?.takeIf { it.kind == PayoutMethodKind.INSTAPAY }?.accountRef.orEmpty()
+        instapayPhone = existing?.takeIf { it.kind == PayoutMethodKind.INSTAPAY }?.accountRef.orEmpty()
     )
 }
 

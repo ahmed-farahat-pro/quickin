@@ -38,7 +38,9 @@ data class AuthResult(
      * `verification_note`). Defaults to "not required, complete" so an older backend — or a biometric
      * session restored without these fields — never traps anyone on "Complete your account".
      */
-    val identity: AccountIdentity = AccountIdentity()
+    val identity: AccountIdentity = AccountIdentity(),
+    /** Mandatory profile information (`profile_complete` / `profile_missing`) — every account. */
+    val profile: ProfileCompletion = ProfileCompletion()
 )
 
 /** No host application on file — the profile shows the "Become a host" CTA. */
@@ -289,6 +291,20 @@ object AuthService {
             parseIdentity(JSONObject(text))
         }
 
+    /**
+     * `POST /api/local/account/profile-completion` — "Complete your profile" (every account,
+     * 2026-12-02). [body] carries ONLY the missing fields (`full_name`, `phone`, `doc_type`,
+     * `id_number`, `id_front`, `id_back`, `payout`). Throws [FieldErrors] on a 400 with `fields`,
+     * [HttpError] otherwise (401 signed out; 409 nothing owed — re-read `/me`).
+     */
+    suspend fun completeProfile(token: String, body: JSONObject): Unit = withContext(Dispatchers.IO) {
+        val (status, text) = authedSend("POST", "/api/local/account/profile-completion", token, body)
+        if (status !in 200..299) {
+            fieldErrors(text)?.let { throw FieldErrors(it, extractError(text, status)) }
+            throw HttpError(status, extractError(text, status))
+        }
+    }
+
     /** The `fields` map of a 400 `{error, fields}` response, or null when there is none. */
     private fun fieldErrors(text: String): Map<String, String>? = runCatching {
         val obj = JSONObject(text).optJSONObject("fields") ?: return null
@@ -301,6 +317,16 @@ object AuthService {
      * Reads the identity fields off a user object (or the identity endpoint's bare body). Absent
      * keys fall back through [AccountIdentity.from]: absent `identity_complete` reads as complete.
      */
+    /** `profile_complete` + `profile_missing`; absent → complete ([ProfileCompletion.from]). */
+    private fun parseProfile(o: JSONObject): ProfileCompletion {
+        val complete = if (o.has("profile_complete") && !o.isNull("profile_complete")) {
+            o.optBoolean("profile_complete", true)
+        } else null
+        val arr = o.optJSONArray("profile_missing")
+        val missing = if (arr == null) null else List(arr.length()) { arr.optString(it) }
+        return ProfileCompletion.from(complete, missing)
+    }
+
     private fun parseIdentity(o: JSONObject): AccountIdentity = AccountIdentity.from(
         required = if (o.has("identity_required") && !o.isNull("identity_required")) {
             o.optBoolean("identity_required", false)
@@ -379,7 +405,8 @@ object AuthService {
             hostReviewNote = if (hostStatus == HOST_STATUS_REJECTED) {
                 user.optStringOrNull("host_review_note")
             } else null,
-            identity = parseIdentity(user)
+            identity = parseIdentity(user),
+            profile = parseProfile(user)
         )
     }
 

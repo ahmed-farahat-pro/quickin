@@ -99,6 +99,9 @@ data class Listing(
      */
     val propertyType: String? = null,
     val pricePerNight: Double,
+    /** `from_price` — search/wishlist reads only: the lowest guest nightly price over the
+     *  searched stay or the next 12 months. Null elsewhere. Cards read [cardPrice]. */
+    val fromPrice: Double? = null,
     val currency: String?,
     val bedrooms: Int?,
     val beds: Int?,
@@ -242,6 +245,14 @@ data class Listing(
 
     val priceText: String
         get() = "$currencySymbol${pricePerNight.toInt()}"
+
+    /** What a card prints after "From": the lowest night, else the base rate. */
+    val cardPrice: Double
+        get() = ListingCardPrice.value(fromPrice, pricePerNight)
+
+    /** [priceText] for [cardPrice] — the map pins and the wishlist card. */
+    val cardPriceText: String
+        get() = "$currencySymbol${cardPrice.toInt()}"
 
     /** True once at least one guest has reviewed this stay. */
     val hasRating: Boolean
@@ -1189,6 +1200,12 @@ data class HostBooking(
      * is what left a host unable to tell one incoming request from another.
      */
     val guestName: String? = null,
+    /**
+     * The guest's phone, from the host-only `guest_phone` column. The backend releases it only
+     * once the booking is confirmed/completed, so it is null on every pending request — the
+     * card renders it when present and never re-derives the rule.
+     */
+    val guestPhone: String? = null,
     val checkIn: String,
     val checkOut: String,
     val guests: Int,

@@ -134,4 +134,12 @@ class NotificationLinkRulesTest {
             assertEquals(d, dest(NotificationLinkRules.toUri(d)))
         }
     }
+
+    @Test
+    fun `host event links - approved listing, new review, rejected listing`() {
+        val id = "11111111-2222-3333-4444-555555555555"
+        assertEquals(DeepLink.Listing(id, focusComments = false), NotificationLinkRules.destination("/explore/$id"))
+        assertEquals(DeepLink.Listing(id, focusComments = false), NotificationLinkRules.destination("/explore/$id#reviews"))
+        assertEquals(DeepLink.Tab(NotificationLinkRules.TAB_HOST), NotificationLinkRules.destination("/host/$id/edit"))
+    }
 }

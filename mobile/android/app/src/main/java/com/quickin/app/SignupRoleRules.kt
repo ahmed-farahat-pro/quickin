@@ -154,42 +154,41 @@ object SignupRoleRules {
 
     /**
      * Presence check of a money destination (refund or payout) — mirrors `validatePayout`'s
-     * required fields: a name, then either a bank + (IBAN or account number) or an InstaPay
-     * address. The server does the real validation (IBAN checksum, shapes). Retired wallet = never.
+     * required fields: a name + bank + (IBAN or account number), or an InstaPay phone number
+     * (no name — the server uses the profile's). The server does the real validation (IBAN checksum, shapes). Retired wallet = never.
      */
     fun destinationComplete(d: PayoutDraft): Boolean {
-        if (d.accountName.trim().length < 2) return false
         return when (d.method) {
             PayoutMethodKind.BANK_ACCOUNT ->
-                d.bankName.trim().length >= 2 && (d.iban.isNotBlank() || d.accountNumber.isNotBlank())
-            PayoutMethodKind.INSTAPAY -> d.instapayAddress.isNotBlank()
+                d.accountName.trim().length >= 2 && d.bankName.trim().length >= 2 && (d.iban.isNotBlank() || d.accountNumber.isNotBlank())
+            PayoutMethodKind.INSTAPAY -> d.instapayPhone.isNotBlank()
             PayoutMethodKind.WALLET -> false
         }
     }
 
     /** Whether anything at all was typed into a destination — a refund step left blank is a skip. */
     fun destinationTouched(d: PayoutDraft): Boolean =
-        listOf(d.accountName, d.bankName, d.iban, d.accountNumber, d.swiftBic, d.branch, d.instapayAddress)
+        listOf(d.accountName, d.bankName, d.iban, d.accountNumber, d.swiftBic, d.branch, d.instapayPhone)
             .any { it.isNotBlank() }
 
     // ---- Body building ----------------------------------------------------------------------
 
     /**
      * One destination object, the same body as `PUT /api/local/host/payout-method`: bank accounts
-     * send only the bank fields (optional ones only when typed), InstaPay only its address.
+     * send only the bank fields (optional ones only when typed), InstaPay only its phone number.
      */
     fun destinationBody(d: PayoutDraft): Map<String, String> = buildMap {
         put("method", d.method.key)
-        put("account_name", d.accountName.trim())
         when (d.method) {
             PayoutMethodKind.BANK_ACCOUNT -> {
+                put("account_name", d.accountName.trim())
                 put("bank_name", d.bankName.trim())
                 d.iban.trim().takeIf { it.isNotEmpty() }?.let { put("iban", it) }
                 d.accountNumber.trim().takeIf { it.isNotEmpty() }?.let { put("account_number", it) }
                 d.swiftBic.trim().takeIf { it.isNotEmpty() }?.let { put("swift_bic", it) }
                 d.branch.trim().takeIf { it.isNotEmpty() }?.let { put("branch", it) }
             }
-            PayoutMethodKind.INSTAPAY -> put("instapay_address", d.instapayAddress.trim())
+            PayoutMethodKind.INSTAPAY -> put("instapay_phone", d.instapayPhone.trim())
             PayoutMethodKind.WALLET -> Unit // retired: never offered, never sent
         }
     }

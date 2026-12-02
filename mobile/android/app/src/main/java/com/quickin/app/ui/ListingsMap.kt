@@ -184,9 +184,9 @@ fun ListingsMap(
                     val marker = Marker(map).apply {
                         position = point
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                        icon = pricePillIcon(context, listing.priceText)
+                        icon = pricePillIcon(context, listing.cardPriceText)
                         title = listing.title
-                        snippet = "${listing.priceText}/night"
+                        snippet = "${listing.cardPriceText}/night"
                         setOnMarkerClickListener { m, _ ->
                             m.showInfoWindow()
                             map.controller.animateTo(m.position)
@@ -359,7 +359,7 @@ private fun MapSelectionCard(
                     Text(listing.location, color = Muted, fontSize = 13.sp, maxLines = 1)
                 }
                 Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 2.dp)) {
-                    Text(listing.priceText, fontWeight = FontWeight.Bold, color = Burgundy, fontSize = 14.sp)
+                    Text(androidx.compose.ui.res.stringResource(R.string.listing_card_from, listing.cardPriceText), fontWeight = FontWeight.Bold, color = Burgundy, fontSize = 14.sp)
                     Text(" / night", color = Muted, fontSize = 12.sp)
                 }
             }

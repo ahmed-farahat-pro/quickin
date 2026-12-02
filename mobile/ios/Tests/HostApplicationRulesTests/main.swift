@@ -74,15 +74,16 @@ check(!HostApplicationRules.termsAccepted(false), "terms off → refused")
 check(HostApplicationRules.termsAccepted(true), "terms on → accepted")
 
 func problem(_ kind: HostPayoutKind, name: String = "Mona Adel", bank: String = "", iban: String = "", account: String = "", instapay: String = "") -> String? {
-    HostApplicationRules.payoutDraftProblem(kind: kind, accountName: name, bankName: bank, iban: iban, accountNumber: account, instapayAddress: instapay)
+    HostApplicationRules.payoutDraftProblem(kind: kind, accountName: name, bankName: bank, iban: iban, accountNumber: account, instapayPhone: instapay)
 }
 check(problem(.bankAccount, name: " ", bank: "NBE", iban: "EG38") == "hostApply.error.payout.accountName", "account name required")
 check(problem(.bankAccount) == "hostApply.error.payout.bank", "bank name required for a bank account")
 check(problem(.bankAccount, bank: "NBE") == "hostApply.error.payout.ibanOrAccount", "IBAN or account number required")
 check(problem(.bankAccount, bank: "NBE", iban: "EG380019000500000000263180002") == nil, "IBAN alone is enough")
 check(problem(.bankAccount, bank: "NBE", account: "1234567") == nil, "account number alone is enough")
-check(problem(.instapay) == "hostApply.error.payout.instapay", "InstaPay address required")
-check(problem(.instapay, instapay: "mona@instapay") == nil, "InstaPay complete")
+check(problem(.instapay) == "hostApply.error.payout.instapay", "InstaPay phone required")
+check(problem(.instapay, instapay: "01012345678") == nil, "InstaPay complete")
+check(problem(.instapay, name: "", instapay: "01012345678") == nil, "InstaPay needs no name")
 check(problem(.instapay, bank: "", iban: "") == "hostApply.error.payout.instapay", "bank fields don't matter for InstaPay")
 check(HostApplicationRules.termsURL(webBase: "https://quickin-frontend.vercel.app")?.absoluteString == "https://quickin-frontend.vercel.app/terms#host", "terms URL opens the host section of /terms")
 

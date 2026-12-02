@@ -160,23 +160,23 @@ enum SignupRoleRules {
         var accountNumber = ""
         var swiftBic = ""
         var branch = ""
-        var instapayAddress = ""
+        var instapayPhone = ""
 
         /// Nothing typed at all — the guest's refund page treats that as a skip.
         var isBlank: Bool {
-            [accountName, bankName, iban, accountNumber, swiftBic, branch, instapayAddress].allSatisfy(blank)
+            [accountName, bankName, iban, accountNumber, swiftBic, branch, instapayPhone].allSatisfy(blank)
         }
 
         /// The first thing missing, as a localization key, or nil. Presence
         /// only — the server owns the IBAN checksum / InstaPay format.
         var problemKey: String? {
-            if blank(accountName) { return "hostApply.error.payout.accountName" }
             switch method {
             case .bankAccount:
+                if blank(accountName) { return "hostApply.error.payout.accountName" }
                 if blank(bankName) { return "hostApply.error.payout.bank" }
                 if blank(iban) && blank(accountNumber) { return "hostApply.error.payout.ibanOrAccount" }
             case .instapay:
-                if blank(instapayAddress) { return "hostApply.error.payout.instapay" }
+                if blank(instapayPhone) { return "hostApply.error.payout.instapay" }
             }
             return nil
         }
@@ -186,17 +186,18 @@ enum SignupRoleRules {
         var body: [String: Any] {
             var out: [String: Any] = [
                 "method": method.rawValue,
-                "account_name": trimmed(accountName),
             ]
             switch method {
             case .bankAccount:
+                // Only a bank transfer needs a payee name; InstaPay uses the profile's.
+                out["account_name"] = trimmed(accountName)
                 out["bank_name"] = trimmed(bankName)
                 out["iban"] = trimmed(iban)
                 out["account_number"] = trimmed(accountNumber)
                 if !blank(swiftBic) { out["swift_bic"] = trimmed(swiftBic) }
                 if !blank(branch) { out["branch"] = trimmed(branch) }
             case .instapay:
-                out["instapay_address"] = trimmed(instapayAddress)
+                out["instapay_phone"] = trimmed(instapayPhone)
             }
             return out
         }

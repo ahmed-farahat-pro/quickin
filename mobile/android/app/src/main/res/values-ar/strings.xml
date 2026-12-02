@@ -43,6 +43,9 @@
     <string name="signup_country_select">اختر بلدك</string>
     <string name="signup_country_search">ابحث عن البلدان…</string>
     <string name="signup_country_none">لم يتم العثور على بلدان</string>
+    <string name="phone_country_label">رمز الدولة</string>
+    <string name="phone_country_search">ابحث باسم الدولة أو الرمز</string>
+    <string name="phone_country_none">لا توجد دولة تطابق بحثك</string>
     <string name="auth_email">البريد الإلكتروني</string>
     <string name="auth_password">كلمة المرور</string>
     <string name="auth_confirm_password">تأكيد كلمة المرور</string>
@@ -193,6 +196,7 @@
     <string name="view_map">خريطة</string>
     <string name="listing_guest_favorite">المفضّل لدى الضيوف</string>
     <string name="listing_per_night"> / الليلة</string>
+    <string name="listing_card_from">من %1$s</string>
     <string name="listing_new">جديد</string>
 
     <!-- Sort labels -->
@@ -238,6 +242,9 @@
     <!-- Host add-listing wizard (Android) -->
     <string name="property_type_cabin">كوخ</string>
     <string name="property_type_guest_house">بيت ضيافة</string>
+    <string name="property_type_studio">استوديو</string>
+    <string name="property_type_loft">لوفت</string>
+    <string name="property_type_cottage">منزل ريفي</string>
     <string name="wizard_add_another">أضف إعلانًا آخر</string>
     <string name="wizard_back">رجوع</string>
     <string name="wizard_next">التالي</string>
@@ -930,8 +937,8 @@
     <string name="payout_method_wallet">محفظة</string>
     <string name="payout_field_account_name">الاسم على الحساب</string>
     <string name="payout_field_bank">البنك</string>
-    <string name="payout_field_instapay_address">عنوان إنستاباي</string>
-    <string name="payout_instapay_hint">عنوانك على إنستاباي، مثل name@instapay أو name@banquemisr.</string>
+    <string name="payout_field_instapay_phone">رقم هاتف إنستاباي</string>
+    <string name="payout_instapay_hint">رقم الموبايل المسجّل عليه حساب إنستاباي. سنستخدم الاسم الموجود في ملفك الشخصي.</string>
     <string name="payout_save">حفظ وسيلة الاستلام</string>
     <string name="payout_saving">جارٍ الحفظ…</string>
     <string name="payout_change">تغيير وسيلة الاستلام</string>
@@ -952,7 +959,7 @@
     <string name="payout_bank_hint">أدخل رقم الآيبان أو رقم الحساب — أحدهما يكفي، وكلاهما أفضل.</string>
     <string name="payout_placeholder_account_name">كما يظهر على الحساب</string>
     <string name="payout_placeholder_bank">مثال: بنك مصر</string>
-    <string name="payout_placeholder_instapay_address">name@instapay</string>
+    <string name="payout_placeholder_instapay_phone">01012345678</string>
     <string name="settings_id_none">غير مسجّل</string>
     <string name="id_change_request">طلب تغيير</string>
     <string name="id_change_explainer">لا يمكن تغيير رقم الهوية إلا بطلب، مع صورة من المستند.</string>
@@ -1107,6 +1114,7 @@
     <string name="host_booking_filter_empty_all">لا توجد طلبات حجز</string>
     <string name="host_booking_filter_empty_filtered">لا توجد حجوزات بهذه الحالة.</string>
     <string name="host_booking_guest_fallback">ضيف</string>
+    <string name="host_booking_guest_phone">هاتف الضيف</string>
 
     <!-- مرشّح حالة حجوزات الضيف -->
     <string name="reservation_filter_pending">في انتظار الموافقة</string>
@@ -1229,4 +1237,11 @@
     <string name="signup_address_required">أدخل عنوانك.</string>
     <string name="signup_field_too_long">يجب ألا يتجاوز %1$d حرفاً.</string>
     <string name="signup_account_incomplete">أدخل اسمك وبريداً إلكترونياً صالحاً وكلمة مرور مكتوبة مرتين بنفس الشكل للمتابعة.</string>
+    <!-- Complete your profile (every account, 2026-12-02) -->
+    <string name="profile_gate_title">أكمل ملفك الشخصي</string>
+    <string name="profile_gate_message">يرجى إكمال بيانات ملفك الشخصي لمتابعة استخدام التطبيق. ستظل بعض الميزات غير متاحة حتى يتم تقديم جميع المعلومات المطلوبة.</string>
+    <string name="profile_gate_full_name">الاسم الكامل</string>
+    <string name="profile_gate_submit">حفظ ومتابعة</string>
+    <string name="profile_gate_escape_guest">رحلاتي</string>
+    <string name="profile_gate_escape_host">حجوزاتي</string>
 </resources>

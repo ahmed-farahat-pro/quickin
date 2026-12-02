@@ -154,8 +154,8 @@ class SignupIdentityRulesTest {
     }
 
     @Test
-    fun `a rejection on an account without the requirement shows no notice`() {
-        assertFalse(AccountIdentity.from(false, true, "rejected", "x").rejected)
+    fun `a rejection blocks booking for every account, not only post-cutover ones`() {
+        assertTrue(AccountIdentity.from(false, true, "rejected", "x").rejected)
     }
 
     // ---- IdentityBlock ------------------------------------------------------------------------

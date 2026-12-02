@@ -84,6 +84,11 @@ check(dest("quickin://reservations") == .reservations, "quickin://reservations �
 check(dest("https://evil.example.com/explore/\(id)") == nil, "foreign host → nothing")
 check(dest("mailto:someone@example.com") == nil, "foreign scheme → nothing")
 
+print("\nHost event notifications (listing approved/rejected, new review)")
+check(dest("/explore/\(id)", type: "listing_approved", isHost: true) == .listing(id: id, focusComments: false), "listing approved → the live listing")
+check(dest("/explore/\(id)#reviews", type: "new_review", isHost: true) == .listing(id: id, focusComments: false), "new review → the listing (#reviews is not #comments)")
+check(dest("/host/\(id)/edit", type: "listing_rejected", isHost: true) == .hostDashboard, "listing rejected → host dashboard (no per-listing editor link on iOS)")
+
 print("\nEverything else opens nothing (the row is just marked read)")
 check(dest("/messages") == nil, "/messages → nothing (chat is retired)")
 check(dest("/messages/abc", type: "message") == nil, "/messages/<id> → nothing")

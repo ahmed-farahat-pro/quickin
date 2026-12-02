@@ -173,16 +173,16 @@ enum HostApplicationRules {
         bankName: String,
         iban: String,
         accountNumber: String,
-        instapayAddress: String
+        instapayPhone: String
     ) -> String? {
         func blank(_ s: String) -> Bool { s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        if blank(accountName) { return "hostApply.error.payout.accountName" }
         switch kind {
         case .bankAccount:
+            if blank(accountName) { return "hostApply.error.payout.accountName" }
             if blank(bankName) { return "hostApply.error.payout.bank" }
             if blank(iban) && blank(accountNumber) { return "hostApply.error.payout.ibanOrAccount" }
         case .instapay:
-            if blank(instapayAddress) { return "hostApply.error.payout.instapay" }
+            if blank(instapayPhone) { return "hostApply.error.payout.instapay" }
         }
         return nil
     }

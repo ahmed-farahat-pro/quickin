@@ -579,7 +579,7 @@ private struct SelectedListingCard: View {
                         .lineLimit(1)
                 }
                 HStack(spacing: 3) {
-                    Text(currency.format(listing.pricePerNight))
+                    Text(ListingCardPrice.label(L.t("listing.card.from"), price: currency.format(listing.cardPrice)))
                         .font(.caption.weight(.heavy))
                         .foregroundStyle(Color.qkBurgundy)
                     Text("/ night").font(.caption).foregroundStyle(Color.qkMuted)

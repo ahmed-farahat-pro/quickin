@@ -10,7 +10,7 @@ import PhotosUI
 enum ListingFormOptions {
     /// Property types the picker offers. The stored value stays English — only
     /// the label is ever localized — so it round-trips through the API.
-    static let propertyTypes = ["Apartment", "House", "Villa", "Cabin", "Studio", "Loft", "Cottage"]
+    static let propertyTypes = ["Apartment", "House", "Villa", "Cabin", "Studio", "Loft", "Chalet", "Cottage"]
 
     /// What a listing gets when nothing else is chosen — the same default the
     /// backend falls back to when `property_type` is omitted on create.
@@ -26,6 +26,25 @@ enum ListingFormOptions {
     /// The picker list for an existing listing: the standard types plus whatever
     /// the listing already carries (a type set elsewhere, e.g. "Chalet"), so
     /// opening the editor can never silently rewrite the host's choice.
+    /// The localized label for a stored (English) property type. A type with no
+    /// translation (one set elsewhere) is shown as stored rather than as a raw key.
+    @MainActor
+    static func typeLabel(_ type: String) -> String {
+        let key = "propertyType.\(type)"
+        let label = L.t(key)
+        return label == key ? type : label
+    }
+
+    /// The localized label for a stored (English) area name.
+    @MainActor
+    static func regionLabel(_ name: String) -> String {
+        DestinationRules.displayName(
+            english: name,
+            arabic: DestinationRules.arabicName(forRegion: name),
+            isArabic: LocalizationManager.shared.lang == .ar
+        )
+    }
+
     static func propertyTypes(including current: String?) -> [String] {
         guard let current = current?.trimmingCharacters(in: .whitespaces), !current.isEmpty,
               !propertyTypes.contains(current) else { return propertyTypes }
@@ -605,12 +624,12 @@ struct AddListingView: View {
                     navBar
                 }
             }
-            .navigationTitle("Add listing")
+            .navigationTitle(L.t("listing.wizard.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Color.qkCream, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(L.t("common.cancel")) { dismiss() }
                         .tint(.qkBurgundy)
                 }
             }
@@ -659,7 +678,7 @@ struct AddListingView: View {
                     .font(.headline)
                     .foregroundStyle(Color.qkInk)
                 Spacer()
-                Text("Step \(step) of \(Self.totalSteps)")
+                Text(String(format: L.t("listing.edit.stepOf"), "\(step)", "\(Self.totalSteps)"))
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(Color.qkMuted)
             }
@@ -671,10 +690,10 @@ struct AddListingView: View {
 
     private var stepTitle: String {
         switch step {
-        case 1:  return "Basics"
-        case 2:  return "Location"
-        case 3:  return "Details"
-        default: return "Review"
+        case 1:  return L.t("listing.edit.step.basics")
+        case 2:  return L.t("listing.edit.step.location")
+        case 3:  return L.t("listing.edit.step.details")
+        default: return L.t("listing.wizard.step.review")
         }
     }
 
@@ -683,7 +702,7 @@ struct AddListingView: View {
         HStack(spacing: 12) {
             if step > 1, !submitted {
                 Button { goBack() } label: {
-                    Text("Back")
+                    Text(L.t("common.back"))
                         .fontWeight(.semibold)
                         .frame(maxWidth: .infinity)
                         .frame(height: 52)
@@ -699,7 +718,7 @@ struct AddListingView: View {
 
             if step < Self.totalSteps {
                 Button { goNext() } label: {
-                    QKPrimaryButtonLabel(title: "Next")
+                    QKPrimaryButtonLabel(title: L.t("listing.edit.next"))
                         .opacity(currentStepValid ? 1 : 0.45)
                 }
                 .buttonStyle(QKPressStyle())
@@ -1069,11 +1088,11 @@ private struct BasicsStep: View {
         FieldLabel(loc.t("listing.form.propertyType"), required: true)
         Menu {
             Picker(loc.t("listing.form.propertyType"), selection: $propertyType) {
-                ForEach(propertyTypes, id: \.self) { Text($0).tag($0) }
+                ForEach(propertyTypes, id: \.self) { Text(ListingFormOptions.typeLabel($0)).tag($0) }
             }
         } label: {
             HStack {
-                Text(propertyType)
+                Text(ListingFormOptions.typeLabel(propertyType))
                     .foregroundStyle(Color.qkInk)
                 Spacer()
                 Image(systemName: "chevron.up.chevron.down")
@@ -1133,9 +1152,9 @@ private struct LocationStep: View {
     var body: some View {
         // Area first: the host picks the browse area, then names the street and
         // drops the precise pin. Three rungs of one ladder, widest first.
-        FieldLabel("Area", required: true)
+        FieldLabel(L.t("listing.edit.field.area"), required: true)
         regionPicker
-        Text("The curated areas guests browse by. Pick the one your place belongs to — the exact address goes below.")
+        Text(L.t("listing.wizard.areaHint"))
             .font(.footnote)
             .foregroundStyle(Color.qkMuted)
 
@@ -1149,10 +1168,10 @@ private struct LocationStep: View {
         // also SETS the region server-side and the two must not be able to
         // disagree. Not marked required: a standalone flat is not in a compound,
         // and the only answer that is ever refused is "Other" with no name.
-        FieldLabel("Resort / compound")
+        FieldLabel(L.t("listing.edit.field.resort"))
         resortPicker
         if resort == .other {
-            WizardTextField("Type the resort or compound name", text: $resortName)
+            WizardTextField(L.t("listing.wizard.resortOtherPlaceholder"), text: $resortName)
                 .textInputAutocapitalization(.words)
             // Said under the box the offending text is in — but not while it is
             // still empty, which the blocker note above Next already asks for.
@@ -1164,13 +1183,13 @@ private struct LocationStep: View {
             }
         }
         Text(resort == .other
-             ? "We'll show what you type to guests, and our team will add it to the list."
-             : "Pick the compound your place is in. Choosing one also sets the area.")
+             ? L.t("listing.wizard.resortOtherHint")
+             : L.t("listing.wizard.resortHint"))
             .font(.footnote)
             .foregroundStyle(Color.qkMuted)
             .fixedSize(horizontal: false, vertical: true)
 
-        FieldLabel("Search for a place")
+        FieldLabel(L.t("listing.wizard.searchPlace"))
         searchField
 
         // Place-search results: tap one to drop the pin + fill the form.
@@ -1215,11 +1234,11 @@ private struct LocationStep: View {
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(Color.qkInk)
                 Spacer()
-                Button("Clear") { self.coordinate = nil }
+                Button(L.t("common.clear")) { self.coordinate = nil }
                     .font(.footnote)
                     .tint(.qkBurgundy)
             } else {
-                Text("Tap the map, search, or use your location to place a pin")
+                Text(L.t("listing.wizard.pinPrompt"))
                     .font(.footnote)
                     .foregroundStyle(Color.qkMuted)
                 Spacer()
@@ -1256,13 +1275,13 @@ private struct LocationStep: View {
         // field labelled "City" under them read as the same question asked twice.
         // Marked required because the step gates on it (see `step2Valid`) — an
         // unexplained greyed-out Next is worse than an asterisk.
-        FieldLabel("Address", required: true)
-        WizardTextField("Street, compound or landmark", text: $location)
+        FieldLabel(L.t("listing.edit.field.location"), required: true)
+        WizardTextField(L.t("listing.wizard.addressPlaceholder"), text: $location)
             .textInputAutocapitalization(.words)
 
-        CountryPickerField(selection: $country, title: "Country")
+        CountryPickerField(selection: $country, title: L.t("listing.wizard.country"))
 
-        Text("Pick your area, then search or drag the pin to the exact spot. An area, an address and a pin are all required to continue.")
+        Text(L.t("listing.wizard.locationHint"))
             .font(.footnote)
             .foregroundStyle(Color.qkMuted)
             .padding(.top, 2)
@@ -1310,11 +1329,11 @@ private struct LocationStep: View {
     /// free-text escape hatch. Same three-part shape as the web `<select>`.
     private var resortPicker: some View {
         Menu {
-            Button("Not in a resort or compound") { resort = .none }
+            Button(L.t("listing.wizard.resortNone")) { resort = .none }
             ForEach(resorts) { option in
                 Button(option.name) { resort = .catalog(id: option.id) }
             }
-            Button("Other — not listed") { resort = .other }
+            Button(L.t("listing.wizard.resortOther")) { resort = .other }
         } label: {
             HStack(spacing: 8) {
                 Text(resortLabel)
@@ -1333,7 +1352,7 @@ private struct LocationStep: View {
             .background(Color.qkCream)
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .accessibilityLabel("Resort or compound")
+        .accessibilityLabel(L.t("listing.edit.field.resort"))
     }
 
     /// What the closed picker reads. A catalog id whose row isn't in the list —
@@ -1342,11 +1361,11 @@ private struct LocationStep: View {
     private var resortLabel: String {
         switch resort {
         case .none:
-            return "Not in a resort or compound"
+            return L.t("listing.wizard.resortNone")
         case .other:
-            return "Other — not listed"
+            return L.t("listing.wizard.resortOther")
         case .catalog(let id):
-            return resorts.first { $0.id == id }?.name ?? "Selected resort"
+            return resorts.first { $0.id == id }?.name ?? L.t("listing.wizard.resortSelected")
         }
     }
 
@@ -1354,7 +1373,7 @@ private struct LocationStep: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(Color.qkMuted)
-            TextField("Address, city, or landmark", text: $searchQuery)
+            TextField(L.t("listing.wizard.searchPlaceholder"), text: $searchQuery)
                 .textInputAutocapitalization(.words)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
@@ -1409,7 +1428,7 @@ private struct LocationStep: View {
                 } else {
                     Image(systemName: "location.fill")
                 }
-                Text(search.isLocating ? "Locating…" : "Use my current location")
+                Text(search.isLocating ? L.t("listing.wizard.locating") : L.t("listing.wizard.useMyLocation"))
                     .font(.subheadline.weight(.semibold))
             }
             .foregroundStyle(Color.qkBurgundy)
@@ -1465,23 +1484,23 @@ private struct DetailsStep: View {
     }
 
     var body: some View {
-        FieldLabel("Capacity", required: true)
+        FieldLabel(L.t("listing.wizard.capacity"), required: true)
         // Every count floors at 1 and stops at a ceiling. Bedrooms, beds and
         // bathrooms used to floor at 0, so "0 bedrooms · 0 beds · 0 baths" was a
         // publishable listing; the bedroom stepper used to run to 20 whatever the
         // place was, so a Cabin could claim 12. The bedroom ceiling now comes
         // from the property type picked on step 1 — see `ListingCapacityPolicy`.
         VStack(spacing: 0) {
-            WizardStepper("Max guests", value: $maxGuests,
+            WizardStepper(L.t("listing.wizard.maxGuests"), value: $maxGuests,
                           range: ListingCapacityPolicy.minimum...ListingCapacityPolicy.maxGuestsCeiling)
             Divider()
-            WizardStepper("Bedrooms", value: $bedrooms,
+            WizardStepper(L.t("listing.wizard.bedrooms"), value: $bedrooms,
                           range: ListingCapacityPolicy.minimum...bedroomsCeiling)
             Divider()
-            WizardStepper("Beds", value: $beds,
+            WizardStepper(L.t("listing.wizard.beds"), value: $beds,
                           range: ListingCapacityPolicy.minimum...ListingCapacityPolicy.bedsCeiling)
             Divider()
-            WizardStepper("Bathrooms", value: $bathrooms,
+            WizardStepper(L.t("listing.wizard.bathrooms"), value: $bathrooms,
                           range: ListingCapacityPolicy.minimum...ListingCapacityPolicy.bathroomsCeiling)
         }
         .padding(.horizontal, 14)
@@ -1503,16 +1522,16 @@ private struct DetailsStep: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
 
-        FieldLabel("Price per night", required: true)
+        FieldLabel(L.t("listing.wizard.pricePerNight"), required: true)
         HStack {
-            Text("EGP")
+            Text(L.t("listing.wizard.currency"))
                 .font(.headline)
                 .foregroundStyle(Color.qkMuted)
             TextField("0", text: $priceText)
                 .keyboardType(.numberPad)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Color.qkInk)
-            Text("/ night")
+            Text("/ \(L.t("common.night"))")
                 .font(.footnote)
                 .foregroundStyle(Color.qkMuted)
         }
@@ -1533,7 +1552,7 @@ private struct DetailsStep: View {
             .padding(.bottom, -4)
         ListingPhotosField(photos: $photos, pickerItems: $photoItems, isEncoding: encodingPhotos)
 
-        FieldLabel("Amenities")
+        FieldLabel(L.t("listing.edit.field.amenities"))
         AmenitiesPicker(selected: $selectedAmenities)
 
         FieldLabel(L.t("cancel.choosePolicy"))
@@ -1864,11 +1883,11 @@ private struct ReviewStep: View {
 
     private var regionText: String {
         let trimmed = region?.trimmingCharacters(in: .whitespaces) ?? ""
-        return trimmed.isEmpty ? "—" : trimmed
+        return trimmed.isEmpty ? "—" : ListingFormOptions.regionLabel(trimmed)
     }
 
     private var coordText: String {
-        guard let coordinate else { return "Not set" }
+        guard let coordinate else { return L.t("listing.edit.notSet") }
         return String(format: "%.5f, %.5f", coordinate.latitude, coordinate.longitude)
     }
 
@@ -1885,41 +1904,41 @@ private struct ReviewStep: View {
     }
 
     var body: some View {
-        Text("Review your listing")
+        Text(L.t("listing.wizard.review"))
             .font(.title3.weight(.semibold))
             .foregroundStyle(Color.qkInk)
 
-        Text("Make sure everything looks right before submitting it for review.")
+        Text(L.t("listing.wizard.reviewIntro"))
             .font(.footnote)
             .foregroundStyle(Color.qkMuted)
 
         VStack(spacing: 0) {
-            SummaryRow(label: "Title", value: title.isEmpty ? "—" : title)
+            SummaryRow(label: L.t("listing.edit.field.title"), value: title.isEmpty ? "—" : title)
             Divider()
-            SummaryRow(label: "Type", value: propertyType)
+            SummaryRow(label: L.t("listing.edit.field.type"), value: ListingFormOptions.typeLabel(propertyType))
             Divider()
-            SummaryRow(label: "Area", value: regionText)
+            SummaryRow(label: L.t("listing.edit.field.area"), value: regionText)
             if let resort, !resort.isEmpty {
                 Divider()
-                SummaryRow(label: "Resort / compound", value: resort)
+                SummaryRow(label: L.t("listing.edit.field.resort"), value: resort)
             }
             Divider()
-            SummaryRow(label: "Address", value: placeText)
+            SummaryRow(label: L.t("listing.edit.field.location"), value: placeText)
             Divider()
-            SummaryRow(label: "Price", value: price > 0 ? "EGP \(formatted(price)) / night" : "—")
+            SummaryRow(label: L.t("listing.edit.field.price"), value: price > 0 ? "\(L.t("listing.wizard.currency")) \(formatted(price)) / \(L.t("common.night"))" : "—")
             Divider()
-            SummaryRow(label: "Guests", value: "\(maxGuests)")
+            SummaryRow(label: L.t("listing.edit.field.guests"), value: "\(maxGuests)")
             Divider()
-            SummaryRow(label: "Rooms",
-                       value: "\(bedrooms) bd · \(beds) beds · \(bathrooms) ba")
+            SummaryRow(label: L.t("listing.edit.field.rooms"),
+                       value: "\(bedrooms) \(L.t("detail.spec.bedrooms")) · \(beds) \(L.t("detail.spec.beds")) · \(bathrooms) \(L.t("detail.spec.baths"))")
             Divider()
-            SummaryRow(label: "Coordinates", value: coordText, monospaced: true)
+            SummaryRow(label: L.t("listing.edit.field.coordinates"), value: coordText, monospaced: true)
             Divider()
             SummaryRow(label: L.t("listing.photos"),
-                       value: photoCount == 0 ? "None" : "\(photoCount)")
+                       value: photoCount == 0 ? L.t("listing.edit.none") : "\(photoCount)")
             Divider()
-            SummaryRow(label: "Amenities",
-                       value: amenities.isEmpty ? "None" : amenities.map(Amenities.label(for:)).joined(separator: ", "))
+            SummaryRow(label: L.t("listing.edit.field.amenities"),
+                       value: amenities.isEmpty ? L.t("listing.edit.none") : amenities.map(Amenities.label(for:)).joined(separator: ", "))
             Divider()
             SummaryRow(label: L.t("cancel.policyLabel"), value: cancellationPolicy.name)
             Divider()
@@ -1994,7 +2013,7 @@ struct ListingGateBlockedView: View {
 
             if gate.code == "verification_rejected", let reason = gate.reason, !reason.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Reason given by our team")
+                    Text(L.t("listing.gate.reason"))
                         .font(.caption.weight(.bold))
                         .foregroundStyle(Color.qkInk)
                     Text(reason)
@@ -2008,7 +2027,7 @@ struct ListingGateBlockedView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
 
-            Text("Your existing listings are not affected by this.")
+            Text(L.t("listing.gate.existingUnaffected"))
                 .font(.caption)
                 .foregroundStyle(Color.qkMuted)
                 .padding(.top, 2)
@@ -2040,13 +2059,13 @@ struct GuestPriceHint: View {
         if let commission,
            let raw = Double(priceText.trimmingCharacters(in: .whitespaces)),
            let guest = commission.guestPrice(for: raw) {
-            (Text("Guests will see ")
+            (Text(L.t("listing.priceHint.guestsSee") + " ")
                 .foregroundStyle(Color.qkMuted)
-             + Text("EGP \(Int(guest))")
+             + Text("\(L.t("listing.wizard.currency")) \(Int(guest))")
                 .foregroundStyle(Color.qkBurgundy)
                 .fontWeight(.semibold)
              + Text(commission.rate > 0
-                    ? " · includes Quick In's \(commission.percentText)% commission — you receive the price you entered"
+                    ? " · " + String(format: L.t("listing.priceHint.commission"), commission.percentText)
                     : "")
                 .foregroundStyle(Color.qkMuted))
                 .font(.footnote)
@@ -2946,7 +2965,7 @@ private struct EditReviewStep: View {
 
     private var regionText: String {
         let trimmed = region?.trimmingCharacters(in: .whitespaces) ?? ""
-        return trimmed.isEmpty ? "—" : trimmed
+        return trimmed.isEmpty ? "—" : ListingFormOptions.regionLabel(trimmed)
     }
 
     private var coordText: String {
@@ -2995,7 +3014,7 @@ private struct EditReviewStep: View {
         VStack(spacing: 0) {
             SummaryRow(label: loc.t("listing.edit.field.title"), value: title.isEmpty ? "—" : title)
             Divider()
-            SummaryRow(label: loc.t("listing.edit.field.type"), value: propertyType.isEmpty ? "—" : propertyType)
+            SummaryRow(label: loc.t("listing.edit.field.type"), value: propertyType.isEmpty ? "—" : ListingFormOptions.typeLabel(propertyType))
             Divider()
             SummaryRow(label: loc.t("listing.edit.field.area"), value: regionText)
             if let resort, !resort.isEmpty {
@@ -3006,7 +3025,7 @@ private struct EditReviewStep: View {
             SummaryRow(label: loc.t("listing.edit.field.location"), value: placeText)
             Divider()
             SummaryRow(label: loc.t("listing.edit.field.price"),
-                       value: price > 0 ? "EGP \(formatted(price)) / \(loc.t("common.night"))" : "—")
+                       value: price > 0 ? "\(loc.t("listing.wizard.currency")) \(formatted(price)) / \(loc.t("common.night"))" : "—")
             Divider()
             SummaryRow(label: loc.t("listing.edit.field.guests"), value: "\(maxGuests)")
             Divider()

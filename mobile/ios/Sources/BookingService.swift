@@ -67,6 +67,13 @@ struct BookingService {
         if let block = BookingIdentityBlock.parse(status: http.statusCode, data: data) {
             throw BookingError.identity(block.block, block.message)
         }
+        // 403 { code: "profile_incomplete" } — mandatory profile information is
+        // missing. Re-read the account so the root's "Complete your profile"
+        // screen takes over; show the server's sentence meanwhile.
+        if let message = ProfileIncompleteBlock.parse(status: http.statusCode, data: data) {
+            NotificationCenter.default.post(name: .qkProfileIncomplete, object: nil)
+            throw BookingError.message(message.isEmpty ? "Please complete your profile information to continue." : message)
+        }
         // 400 (and other 4xx/5xx): surface the server's { error } when present.
         throw BookingError.message(Self.decodeError(data) ?? "Reservation failed (\(http.statusCode)).")
     }

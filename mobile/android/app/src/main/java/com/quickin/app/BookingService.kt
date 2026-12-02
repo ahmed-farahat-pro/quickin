@@ -1421,6 +1421,8 @@ object BookingService {
         // Host-only, and null when the guest's account is gone. optStringOrNull, never bare
         // optString — that is how a deleted guest would be introduced to the host as "null".
         guestName = o.optStringOrNull("guest_name"),
+        // Null until the booking is confirmed — same optStringOrNull rule as above.
+        guestPhone = o.optStringOrNull("guest_phone")?.takeUnless { it.isBlank() },
         checkIn = o.optStringOr("check_in", ""),
         checkOut = o.optStringOr("check_out", ""),
         guests = o.optInt("guests", 1),

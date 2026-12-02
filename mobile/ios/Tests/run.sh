@@ -16,6 +16,12 @@ swiftc -o "$OUT/listing-pricing-rules" \
   Sources/ListingPricingRules.swift
 "$OUT/listing-pricing-rules"
 
+echo "\nListingCardPrice — the "From X / night" figure a listing card shows\n"
+swiftc -o "$OUT/listing-card-price" \
+  Tests/ListingCardPriceTests/main.swift \
+  Sources/ListingCardPrice.swift
+"$OUT/listing-card-price"
+
 echo "\nCancellationOutcome — what a cancelled reservation ended as\n"
 swiftc -o "$OUT/cancellation-outcome" \
   Tests/CancellationOutcomeTests/main.swift \
@@ -109,6 +115,12 @@ swiftc -o "$OUT/booking-calendar-rules" \
 
 # Builds PhoneRules too: the account phone filter/validator lives there beside the
 # Egyptian host-application rule, and IDNumberRules folds digits through it.
+echo "\nProfileCompletionRules — every account's mandatory profile: decoding, the 403, which screen\n"
+swiftc -o "$OUT/profile-completion-rules" \
+  Tests/ProfileCompletionRulesTests/main.swift \
+  Sources/ProfileCompletionRules.swift
+"$OUT/profile-completion-rules"
+
 echo "\nSignupIdentityRules — phone + ID at signup: tolerant decoding, field errors, booking blocks\n"
 swiftc -o "$OUT/signup-identity-rules" \
   Tests/SignupIdentityRulesTests/main.swift \
@@ -139,3 +151,10 @@ swiftc -o "$OUT/host-calendar-selection" \
   Tests/HostCalendarSelectionTests/main.swift \
   Sources/HostCalendarSelection.swift
 "$OUT/host-calendar-selection"
+
+echo "\nPhoneCountryRules — the country-code picker on every phone field: codes, split/join, search\n"
+swiftc -o "$OUT/phone-country-rules" \
+  Tests/PhoneCountryRulesTests/main.swift \
+  Sources/PhoneCountryRules.swift \
+  Sources/PhoneRules.swift
+"$OUT/phone-country-rules"

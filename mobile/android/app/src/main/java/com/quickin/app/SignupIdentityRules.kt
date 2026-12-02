@@ -138,7 +138,8 @@ data class AccountIdentity(
     val needsCompletion: Boolean get() = required && !complete
 
     /** The ID was rejected: show the reason and a re-upload action; booking is refused until then. */
-    val rejected: Boolean get() = required && complete && status == STATUS_REJECTED
+    // Since 2026-12-02 a rejected ID blocks booking for EVERY account, not only post-cutover ones.
+    val rejected: Boolean get() = complete && status == STATUS_REJECTED
 
     companion object {
         const val STATUS_UNVERIFIED = "unverified"

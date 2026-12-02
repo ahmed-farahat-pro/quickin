@@ -593,6 +593,7 @@ object SupabaseService {
             resort = o.optStringOrNull("resort"),
             propertyType = o.optStringOrNull("property_type"),
             pricePerNight = o.optDouble("price_per_night", 0.0),
+            fromPrice = ListingCardPrice.parse(o.optDouble("from_price", Double.NaN)),
             currency = o.optStringOrNull("currency"),
             bedrooms = o.optIntOrNull("bedrooms"),
             beds = o.optIntOrNull("beds"),

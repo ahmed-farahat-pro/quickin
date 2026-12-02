@@ -98,7 +98,7 @@ check(SignupRoleRules.companyApplies(hostType: "brokerage") && !SignupRoleRules.
 print("\nDestination")
 typealias Dest = SignupRoleRules.Destination
 check(Dest().isBlank, "an untouched destination is blank")
-check(Dest().problemKey == "hostApply.error.payout.accountName", "name first")
+check(Dest().problemKey == "hostApply.error.payout.accountName", "bank needs a name first")
 var bank = Dest(method: .bankAccount, accountName: "Layla", bankName: "CIB")
 check(bank.problemKey == "hostApply.error.payout.ibanOrAccount", "IBAN or account number needed")
 bank.accountNumber = "123456"
@@ -106,12 +106,13 @@ check(bank.problemKey == nil, "account number alone is enough")
 let bankBody = bank.body
 check(bankBody["method"] as? String == "bank_account", "bank method")
 check(bankBody["swift_bic"] == nil && bankBody["branch"] == nil, "blank optional bank fields omitted")
-check(bankBody["instapay_address"] == nil, "no InstaPay fields on a bank body")
-let insta = Dest(method: .instapay, accountName: " Layla ", bankName: "leftover", instapayAddress: "layla@instapay")
+check(bankBody["instapay_phone"] == nil, "no InstaPay fields on a bank body")
+let insta = Dest(method: .instapay, accountName: " Layla ", bankName: "leftover", instapayPhone: " 01012345678 ")
 check(insta.problemKey == nil, "InstaPay complete")
-check(insta.body.count == 3 && insta.body["bank_name"] == nil, "InstaPay body carries only its fields")
-check(insta.body["account_name"] as? String == "Layla", "values trimmed")
-check(Dest(method: .instapay, accountName: "L").problemKey == "hostApply.error.payout.instapay", "InstaPay address needed")
+check(insta.body.count == 2 && insta.body["bank_name"] == nil && insta.body["account_name"] == nil, "InstaPay body carries only method + phone")
+check(insta.body["instapay_phone"] as? String == "01012345678", "values trimmed")
+check(Dest(method: .instapay, instapayPhone: "01012345678").problemKey == nil, "InstaPay needs no name")
+check(Dest(method: .instapay, accountName: "L").problemKey == "hostApply.error.payout.instapay", "InstaPay phone needed")
 
 print("\nRole body")
 let guestSkip = SignupRoleRules.roleBody(role: .guest, refund: nil)

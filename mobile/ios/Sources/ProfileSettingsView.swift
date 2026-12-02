@@ -445,15 +445,19 @@ struct ProfileSettingsView: View {
             idDocumentRow
 
             Divider()
-            field(
-                loc.t(viewModel.phoneRequired ? "settings.phone.required" : "settings.phone"),
-                systemImage: "phone.fill",
-                placeholder: loc.t("settings.phone.placeholder"),
-                text: $viewModel.phone,
-                contentType: .telephoneNumber,
-                keyboard: .phonePad,
-                errorMessage: viewModel.phoneError
-            )
+            VStack(alignment: .leading, spacing: 6) {
+                PhoneCountryField(
+                    title: loc.t(viewModel.phoneRequired ? "settings.phone.required" : "settings.phone"),
+                    phone: $viewModel.phone,
+                    isInvalid: viewModel.phoneError != nil
+                )
+                if let error = viewModel.phoneError {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(Color.qkBurgundy)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Divider()
             bioField
         }

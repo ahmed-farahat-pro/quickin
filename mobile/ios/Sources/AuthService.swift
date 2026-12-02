@@ -33,6 +33,9 @@ struct AuthUser: Codable, Equatable {
     /// tolerantly: a backend that doesn't send them yields `.legacy` (complete),
     /// so an older server never locks anyone behind the completion screen.
     let identity: AccountIdentity
+    /// Mandatory profile information (`profile_complete`, `profile_missing`) —
+    /// every account, whenever created. Tolerant: absent → complete.
+    let profile: ProfileCompletion
 
     enum CodingKeys: String, CodingKey {
         case id, email, provider, role
@@ -55,7 +58,8 @@ struct AuthUser: Codable, Equatable {
         hostType: String? = nil,
         hostStatus: HostStatus = .none,
         hostReviewNote: String? = nil,
-        identity: AccountIdentity = .legacy
+        identity: AccountIdentity = .legacy,
+        profile: ProfileCompletion = .complete
     ) {
         self.id = id
         self.email = email
@@ -69,6 +73,7 @@ struct AuthUser: Codable, Equatable {
         self.hostStatus = isHost ? .approved : hostStatus
         self.hostReviewNote = hostReviewNote
         self.identity = identity
+        self.profile = profile
     }
 
     init(from decoder: Decoder) throws {
@@ -93,6 +98,7 @@ struct AuthUser: Codable, Equatable {
         hostReviewNote = try c.decodeIfPresent(String.self, forKey: .hostReviewNote)
         // Same JSON object, its own keys (see `AccountIdentity.CodingKeys`).
         identity = (try? AccountIdentity(from: decoder)) ?? .legacy
+        profile = (try? ProfileCompletion(from: decoder)) ?? .complete
     }
 
     func encode(to encoder: Encoder) throws {
@@ -108,6 +114,7 @@ struct AuthUser: Codable, Equatable {
         try c.encode(hostStatus.rawValue, forKey: .hostStatus)
         try c.encodeIfPresent(hostReviewNote, forKey: .hostReviewNote)
         try identity.encode(to: encoder)
+        try profile.encode(to: encoder)
     }
 
     /// A copy of this account carrying a new identity state (after the
@@ -124,7 +131,8 @@ struct AuthUser: Codable, Equatable {
             hostType: hostType,
             hostStatus: hostStatus,
             hostReviewNote: hostReviewNote,
-            identity: identity
+            identity: identity,
+            profile: profile
         )
     }
 
@@ -142,7 +150,8 @@ struct AuthUser: Codable, Equatable {
             hostType: hostType ?? self.hostType,
             hostStatus: status,
             hostReviewNote: reviewNote,
-            identity: identity
+            identity: identity,
+            profile: profile
         )
     }
 }
@@ -221,6 +230,11 @@ final class AuthStore: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         restoreSession()
+        // An API refused an action for a missing profile field — the cached
+        // account is stale; re-read it so the completion screen appears.
+        NotificationCenter.default.addObserver(forName: .qkProfileIncomplete, object: nil, queue: .main) { [weak self] _ in
+            Task { await self?.refreshSession() }
+        }
     }
 
     // MARK: - Session restore / persistence
@@ -671,9 +685,12 @@ final class AuthStore: ObservableObject {
             hostType: current.hostType,
             hostStatus: current.hostStatus,
             hostReviewNote: current.hostReviewNote,
-            identity: current.identity
+            identity: current.identity,
+            profile: current.profile
         )
         applyUser(merged)
+        // A profile edit may have filled a field the completion gate was waiting on.
+        if current.profile.needsCompletion { Task { await refreshSession() } }
     }
 
     /// POST a JSON body to a social endpoint and, on success, adopt the

@@ -62,6 +62,7 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Search
@@ -1851,6 +1852,34 @@ private fun HostBookingCard(
                 Spacer(Modifier.width(6.dp))
                 Text(booking.dateRangeText, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
+            // The backend sends guest_phone only once the booking is confirmed/completed — null on
+            // a pending request, so this row isn't there until then. Tapping opens the dialer.
+            val guestPhone = booking.guestPhone
+            if (guestPhone != null) {
+                val context = LocalContext.current
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .clickable {
+                            val intent = android.content.Intent(
+                                android.content.Intent.ACTION_DIAL,
+                                android.net.Uri.parse("tel:" + android.net.Uri.encode(guestPhone))
+                            )
+                            runCatching { context.startActivity(intent) }
+                        }
+                ) {
+                    Icon(Icons.Filled.Phone, null, tint = Burgundy, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(com.quickin.app.R.string.host_booking_guest_phone) + ": ",
+                        color = Muted,
+                        fontSize = 14.sp
+                    )
+                    // LTR isolate so the digits don't reorder in the Arabic layout.
+                    Text("\u2066$guestPhone\u2069", color = Burgundy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2091,8 +2120,11 @@ private fun ReviewGuestCard(
 // The wizard's field sets + step bodies are `internal` (not private) so the host's listing EDITOR
 // (ui/EditListingScreen.kt) renders the very same fields and validation rather than a second copy.
 
-/** The six property types offered in Step 1. */
-internal val PROPERTY_TYPES = listOf("Apartment", "Villa", "House", "Chalet", "Cabin", "Guest House")
+/** The property types offered in Step 1 — the same order as iOS and the web, plus Guest House,
+ *  which Android listings already carry. The backend accepts all of them. */
+internal val PROPERTY_TYPES = listOf(
+    "Apartment", "House", "Villa", "Cabin", "Studio", "Loft", "Chalet", "Cottage", "Guest House"
+)
 
 /** Localized label for a canonical property type; the English value stays what's stored. */
 @Composable
@@ -2102,6 +2134,9 @@ internal fun propertyTypeLabel(type: String): String = when (type.trim().lowerca
     "house" -> stringResource(com.quickin.app.R.string.property_type_house)
     "chalet" -> stringResource(com.quickin.app.R.string.property_type_chalet)
     "cabin" -> stringResource(com.quickin.app.R.string.property_type_cabin)
+    "studio" -> stringResource(com.quickin.app.R.string.property_type_studio)
+    "loft" -> stringResource(com.quickin.app.R.string.property_type_loft)
+    "cottage" -> stringResource(com.quickin.app.R.string.property_type_cottage)
     "guest house" -> stringResource(com.quickin.app.R.string.property_type_guest_house)
     else -> type
 }

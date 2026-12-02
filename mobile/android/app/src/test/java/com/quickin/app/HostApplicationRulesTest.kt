@@ -114,10 +114,10 @@ class HostApplicationRulesTest {
     }
 
     @Test
-    fun `an instapay draft needs a name and an address`() {
-        val insta = PayoutDraft(method = PayoutMethodKind.INSTAPAY, accountName = "Kareem", instapayAddress = "kareem@instapay")
+    fun `an instapay draft needs only a phone number`() {
+        val insta = PayoutDraft(method = PayoutMethodKind.INSTAPAY, instapayPhone = "01012345678")
         assertTrue(HostApplicationRules.payoutDraftComplete(insta))
-        assertFalse(HostApplicationRules.payoutDraftComplete(insta.copy(instapayAddress = "")))
+        assertFalse(HostApplicationRules.payoutDraftComplete(insta.copy(instapayPhone = "")))
     }
 
     @Test

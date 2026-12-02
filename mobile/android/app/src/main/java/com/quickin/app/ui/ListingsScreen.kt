@@ -1673,7 +1673,7 @@ private fun ListingCard(
                     verticalAlignment = Alignment.Bottom
                 ) {
                     Text(
-                        com.quickin.app.CurrencyManager.format(listing.pricePerNight),
+                        stringResource(R.string.listing_card_from, com.quickin.app.CurrencyManager.format(listing.cardPrice)),
                         fontWeight = FontWeight.Bold,
                         color = Burgundy,
                         fontSize = 17.sp
@@ -1784,7 +1784,7 @@ private fun CompactListingCard(
             verticalAlignment = Alignment.Bottom
         ) {
             Text(
-                CurrencyManager.format(listing.pricePerNight),
+                stringResource(R.string.listing_card_from, CurrencyManager.format(listing.cardPrice)),
                 fontWeight = FontWeight.Bold,
                 color = Burgundy,
                 fontSize = 14.sp

@@ -58,6 +58,8 @@ data class AuthUiState(
      * "your ID was not approved" notice. Re-read from `/api/auth/me` on every launch.
      */
     val identity: AccountIdentity = AccountIdentity(),
+    /** Mandatory profile information — drives the blocking "Complete your profile" screen. */
+    val profile: ProfileCompletion = ProfileCompletion(),
     /**
      * The server's per-field refusals of the last sign-up (`400 {error, fields}`), keyed `phone` |
      * `doc_type` | `id_number` | `id_front` | `id_back`. Shown under each field; empty otherwise.
@@ -150,6 +152,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 complete = prefs.getBoolean(KEY_IDENTITY_COMPLETE, true),
                 status = prefs.getString(KEY_VERIFICATION_STATUS, null),
                 note = prefs.getString(KEY_VERIFICATION_NOTE, null)
+            ),
+            profile = ProfileCompletion.fromCsv(
+                prefs.getBoolean(KEY_PROFILE_COMPLETE, true),
+                prefs.getString(KEY_PROFILE_MISSING, null)
             )
         )
     )
@@ -397,6 +403,74 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
         }
+    }
+
+    // ---- "Complete your profile" (every account missing mandatory info, 2026-12-02) ----
+
+    private val _completeProfile = MutableStateFlow(CompleteIdentityUiState())
+    val completeProfile: StateFlow<CompleteIdentityUiState> = _completeProfile.asStateFlow()
+
+    /**
+     * Posts ONLY the fields the account is missing to `POST /api/local/account/profile-completion`,
+     * then re-reads `/me` — whose `profile_complete` lifts the blocking screen. Null arguments are
+     * fields not on screen. A 409 means nothing is owed any more: re-read and let that decide.
+     */
+    fun submitCompleteProfile(
+        fullName: String?,
+        phone: String?,
+        docType: String?,
+        idNumber: String?,
+        idFront: Uri?,
+        idBack: Uri?,
+        payout: PayoutDraft?
+    ) {
+        if (_completeProfile.value.isSubmitting) return
+        val token = currentToken() ?: return
+        _completeProfile.value = CompleteIdentityUiState(isSubmitting = true)
+        viewModelScope.launch {
+            try {
+                val body = org.json.JSONObject()
+                fullName?.let { body.put("full_name", it.trim()) }
+                phone?.let { body.put("phone", PhoneRules.toAsciiDigits(it.trim())) }
+                if (docType != null && idNumber != null && idFront != null && idBack != null) {
+                    val id = buildIdentityPayload(phone ?: "", docType, idNumber, idFront, idBack)
+                    body.put("doc_type", id.docType)
+                    body.put("id_number", id.idNumber)
+                    body.put("id_front", id.idFront)
+                    body.put("id_back", id.idBack)
+                }
+                payout?.let { body.put("payout", PayoutService.toJson(it)) }
+                AuthService.completeProfile(token, body)
+                _completeProfile.value = CompleteIdentityUiState()
+                refreshSession()
+            } catch (e: AuthService.FieldErrors) {
+                _completeProfile.value = CompleteIdentityUiState(error = e.message, fieldErrors = e.fields)
+            } catch (e: AuthService.HttpError) {
+                when (e.code) {
+                    401 -> logout()
+                    409 -> {
+                        _completeProfile.value = CompleteIdentityUiState()
+                        refreshSession()
+                    }
+                    else -> _completeProfile.value = CompleteIdentityUiState(
+                        error = humanError(e, "Couldn't save your details.")
+                    )
+                }
+            } catch (e: Exception) {
+                _completeProfile.value = CompleteIdentityUiState(error = humanError(e, "Couldn't save your details."))
+            }
+        }
+    }
+
+    fun clearCompleteProfileFieldError(field: String) {
+        val s = _completeProfile.value
+        if (field in s.fieldErrors) _completeProfile.value = s.copy(fieldErrors = s.fieldErrors - field)
+    }
+
+    /** An API answered `403 { code: "profile_incomplete" }` — the cache is stale; re-read `/me`. */
+    fun markProfileIncomplete() {
+        if (!_state.value.isAuthenticated) return
+        refreshSession()
     }
 
     /**
@@ -761,6 +835,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             .remove(KEY_IDENTITY_COMPLETE)
             .remove(KEY_VERIFICATION_STATUS)
             .remove(KEY_VERIFICATION_NOTE)
+            .remove(KEY_PROFILE_COMPLETE)
+            .remove(KEY_PROFILE_MISSING)
             .apply()
         _completeIdentity.value = CompleteIdentityUiState()
         // Keep the biometric session so the fingerprint button appears on the next login.
@@ -877,6 +953,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             .putString(KEY_HOST_TYPE, result.hostType)
             .putString(KEY_HOST_REVIEW_NOTE, result.hostReviewNote)
             .let { writeIdentity(it, result.identity) }
+            .putBoolean(KEY_PROFILE_COMPLETE, result.profile.complete)
+            .putString(KEY_PROFILE_MISSING, result.profile.missingCsv())
             .apply()
         _state.value = AuthUiState(
             isAuthenticated = true,
@@ -891,6 +969,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             hostType = result.hostType,
             hostReviewNote = result.hostReviewNote,
             identity = result.identity,
+            profile = result.profile,
             pendingEmail = null
         )
         // Offer biometric enrollment only for password-derived logins, and only when the device can
@@ -920,6 +999,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             .putString(KEY_HOST_TYPE, result.hostType)
             .putString(KEY_HOST_REVIEW_NOTE, result.hostReviewNote)
             .let { writeIdentity(it, result.identity) }
+            .putBoolean(KEY_PROFILE_COMPLETE, result.profile.complete)
+            .putString(KEY_PROFILE_MISSING, result.profile.missingCsv())
             .apply()
         _state.value = _state.value.copy(
             userId = result.userId.takeUnless { it.isBlank() },
@@ -931,7 +1012,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             hostStatus = hostStatusOf(result),
             hostType = result.hostType,
             hostReviewNote = result.hostReviewNote,
-            identity = result.identity
+            identity = result.identity,
+            profile = result.profile
         )
         // AFTER the state is adopted, never before: an approval only exists in the response we
         // just took, and asking first would greet the host a launch late.
@@ -1001,5 +1083,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         const val KEY_IDENTITY_COMPLETE = "identity_complete"
         const val KEY_VERIFICATION_STATUS = "verification_status"
         const val KEY_VERIFICATION_NOTE = "verification_note"
+        const val KEY_PROFILE_COMPLETE = "profile_complete"
+        const val KEY_PROFILE_MISSING = "profile_missing"
     }
 }

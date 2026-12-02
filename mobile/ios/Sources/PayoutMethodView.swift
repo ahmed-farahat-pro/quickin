@@ -138,20 +138,21 @@ struct PayoutService {
         var accountNumber = ""
         var swiftBic = ""
         var branch = ""
-        var instapayAddress = ""
+        var instapayPhone = ""
 
         /// The JSON body `PUT /api/local/host/payout-method` takes — and the
         /// `payout` object `POST /api/local/host/apply` files with an application.
         var jsonBody: [String: Any] {
             [
                 "method": method.rawValue,
-                "account_name": accountName,
+                // InstaPay asks for no name — the server uses the profile's.
+                "account_name": method == .instapay ? "" : accountName,
                 "bank_name": bankName,
                 "iban": iban,
                 "account_number": accountNumber,
                 "swift_bic": swiftBic,
                 "branch": branch,
-                "instapay_address": instapayAddress,
+                "instapay_phone": instapayPhone,
             ]
         }
     }
@@ -500,7 +501,7 @@ private struct PayoutMethodSheet: View {
             draft.swiftBic = existing.swiftBic
             draft.branch = existing.branch
         case .instapay:
-            draft.instapayAddress = existing.accountRef
+            draft.instapayPhone = existing.accountRef
         case .wallet:
             break
         }
@@ -557,7 +558,9 @@ struct PayoutMethodPreview: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             VStack(spacing: 0) {
-                previewRow(loc.t("payout.field.accountName"), saved.accountName)
+                if saved.kind != .instapay {
+                    previewRow(loc.t("payout.field.accountName"), saved.accountName)
+                }
                 if saved.kind == .bankAccount {
                     if !saved.bankName.isEmpty {
                         previewRow(loc.t("payout.field.bank"), saved.bankName)
@@ -654,17 +657,17 @@ struct PayoutDraftForm: View {
 
     private var fields: some View {
         VStack(alignment: .leading, spacing: 16) {
-            field(
-                loc.t("payout.field.accountName"),
-                systemImage: "person.fill",
-                placeholder: loc.t("payout.placeholder.accountName"),
-                text: $draft.accountName,
-                contentType: .name,
-                capitalization: .words
-            )
-
             switch draft.method {
             case .bankAccount:
+                // Only a bank transfer needs a payee name; InstaPay uses the profile's.
+                field(
+                    loc.t("payout.field.accountName"),
+                    systemImage: "person.fill",
+                    placeholder: loc.t("payout.placeholder.accountName"),
+                    text: $draft.accountName,
+                    contentType: .name,
+                    capitalization: .words
+                )
                 Divider()
                 field(
                     loc.t("payout.field.bank"),
@@ -712,13 +715,13 @@ struct PayoutDraftForm: View {
                 )
 
             case .instapay:
-                Divider()
                 field(
-                    loc.t("payout.field.instapayAddress"),
-                    systemImage: "at",
-                    placeholder: loc.t("payout.placeholder.instapayAddress"),
-                    text: $draft.instapayAddress,
-                    keyboard: .emailAddress,
+                    loc.t("payout.field.instapayPhone"),
+                    systemImage: "phone.fill",
+                    placeholder: loc.t("payout.placeholder.instapayPhone"),
+                    text: $draft.instapayPhone,
+                    contentType: .telephoneNumber,
+                    keyboard: .phonePad,
                     capitalization: .never
                 )
                 Text(loc.t("payout.instapayHint"))

@@ -75,6 +75,18 @@ class ListingPhotoUploadTest {
     }
 
     @Test
+    fun `the 15-photo cap still fits the request wall`() {
+        val fifteen = List(15) { i -> photo(big) + i }
+        val plan = ListingPhotoUpload.plan(photos = fifteen, fixedBytes = 2_000)
+
+        assertEquals("all fifteen sent in display order", fifteen, plan.withRequest + plan.appended.flatten())
+        assertTrue(
+            "every request for fifteen photos is under the budget",
+            requestSizes(plan, 2_000, 0).all { it <= ListingPhotoUpload.MAX_REQUEST_BYTES }
+        )
+    }
+
+    @Test
     fun `the first request always carries a photo`() {
         // The backend refuses a listing with no photo, so an empty first request answers 400.
         val ten = List(10) { photo(big) }

@@ -85,7 +85,7 @@ GEM
       faraday-follow_redirects (~> 0.3)
       faraday-multipart (~> 1.0)
       faraday-retry (~> 2.0)
-      fastimage (>= 2.1.0, < 3.0.0)
+      fastimage (>= 2.3.0, < 3.0.0)
       fastlane-sirp (>= 1.1.0)
       gh_inspector (>= 1.1.2, < 2.0.0)
       google-apis-androidpublisher_v3 (~> 0.99)

@@ -270,6 +270,14 @@
     <string name="wizard_resort_selected">Selected resort</string>
     <string name="wizard_resort_type_name">Type the resort or compound name</string>
     <string name="wizard_resort_other_note">We\'ll show what you type to guests, and our team will add it to the list.</string>
+    <string name="wizard_area_other">Other</string>
+    <string name="wizard_area_type_name">Area name</string>
+    <string name="wizard_area_placeholder">e.g. Siwa, Fayoum, Marsa Alam</string>
+    <string name="wizard_area_resort_optional">Resort or compound (optional)</string>
+    <string name="listing_area_name_required">Please type the name of the area</string>
+    <string name="listing_area_name_letters">Please write the area name in words \u2014 it can\'t be only symbols or numbers</string>
+    <string name="listing_area_name_too_short">An area name needs at least %1$d letters</string>
+    <string name="listing_area_name_reserved">Please type the actual name of the area</string>
     <string name="wizard_resort_pick_note">Pick the compound your place is in. Choosing one also sets the area.</string>
     <string name="wizard_country">Country</string>
     <string name="wizard_gate_reason">Reason given by our team</string>
@@ -455,6 +463,11 @@
     <string name="reservation_code_label">Reservation code</string>
     <string name="reservation_dates">Dates</string>
     <string name="reservation_guests_label">Guests</string>
+    <!-- Headcount on a booking, "1 guest" / "N guests" — host request cards and the reservation detail. -->
+    <plurals name="booking_guest_count">
+        <item quantity="one">%1$d guest</item>
+        <item quantity="other">%1$d guests</item>
+    </plurals>
     <string name="reservation_host_phone">Host phone</string>
     <string name="reservation_show_qr">Show this QR code at check-in.</string>
     <string name="reservation_tap_to_open">Tap to open your stay pass</string>
@@ -1260,4 +1273,8 @@
     <string name="profile_gate_submit">Save and continue</string>
     <string name="profile_gate_escape_guest">My trips</string>
     <string name="profile_gate_escape_host">My reservations</string>
+    <!-- Listing check-in / check-out times -->
+    <string name="check_times_title">Check-in &amp; check-out</string>
+    <string name="check_times_check_in">Check-in</string>
+    <string name="check_times_check_out">Check-out</string>
 </resources>

@@ -112,6 +112,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -252,7 +253,8 @@ fun HostScreen(
         resort: ResortChoice.Selection,
         cancellationPolicy: String, ownershipDoc: String?,
         weeklyDiscount: String, monthlyDiscount: String,
-        weekendPrice: String, weekendDays: List<Int>, monthlyPrices: Map<String, Double>
+        weekendPrice: String, weekendDays: List<Int>, monthlyPrices: Map<String, Double>,
+        checkInTime: String, checkOutTime: String
     ) -> Unit,
     onResetCreate: () -> Unit,
     // ---- AI listing-description writer (Section 10) ----
@@ -1596,7 +1598,8 @@ fun AddListingScreen(
         resort: ResortChoice.Selection,
         cancellationPolicy: String, ownershipDoc: String?,
         weeklyDiscount: String, monthlyDiscount: String,
-        weekendPrice: String, weekendDays: List<Int>, monthlyPrices: Map<String, Double>
+        weekendPrice: String, weekendDays: List<Int>, monthlyPrices: Map<String, Double>,
+        checkInTime: String, checkOutTime: String
     ) -> Unit,
     onResetCreate: () -> Unit,
     // ---- AI listing-description writer (Section 10) ----
@@ -1876,6 +1879,14 @@ private fun HostBookingCard(
                         color = Muted,
                         fontSize = 14.sp
                     )
+                    // The number's country, from its dialing code ("🇪🇬 Egypt · ").
+                    val phoneLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                    val phoneCountry = remember(guestPhone, phoneLocale) {
+                        com.quickin.app.PhoneCountryRules.countryLabel(guestPhone, phoneLocale)
+                    }
+                    if (phoneCountry != null) {
+                        Text("$phoneCountry · ", color = Ink, fontSize = 14.sp, maxLines = 1)
+                    }
                     // LTR isolate so the digits don't reorder in the Arabic layout.
                     Text("\u2066$guestPhone\u2069", color = Burgundy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -1888,7 +1899,7 @@ private fun HostBookingCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.People, null, tint = Muted, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("${booking.guests} guest(s)", color = Muted, fontSize = 14.sp)
+                    Text(pluralStringResource(com.quickin.app.R.plurals.booking_guest_count, booking.guests, booking.guests), color = Muted, fontSize = 14.sp)
                 }
                 Text(booking.totalText, color = Burgundy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
@@ -2190,7 +2201,7 @@ internal fun amenityLabel(amenity: String): String =
 private const val TOTAL_STEPS = 4
 
 /** Max device photos a host can attach to a listing (the first is the cover). */
-internal const val MAX_LISTING_PHOTOS = 10
+internal const val MAX_LISTING_PHOTOS = 15
 
 /** Enough letters to be a description. Same floor as the web's
  *  `listing-completeness-policy.ts`, which is where this rule is written down. */
@@ -2214,7 +2225,8 @@ private fun AddListingTab(
         resort: ResortChoice.Selection,
         cancellationPolicy: String, ownershipDoc: String?,
         weeklyDiscount: String, monthlyDiscount: String,
-        weekendPrice: String, weekendDays: List<Int>, monthlyPrices: Map<String, Double>
+        weekendPrice: String, weekendDays: List<Int>, monthlyPrices: Map<String, Double>,
+        checkInTime: String, checkOutTime: String
     ) -> Unit,
     onReset: () -> Unit,
     // ---- AI listing-description writer (Section 10) ----
@@ -2344,19 +2356,35 @@ private fun AddListingTab(
     val selectedAmenities = draft.selectedAmenities
     // Host-set cancellation policy (Step 3). Defaults to "moderate".
     var cancellationPolicy by draft.cancellationPolicy
+    // Check-in / check-out times (Step 3), "HH:MM". Required; pre-filled 14:00 / 12:00.
+    var checkInTime by draft.checkInTime
+    var checkOutTime by draft.checkOutTime
     // Ownership/proof document as an image or PDF data URL (Step 3). Null until the host picks one.
     // Sending it queues the new listing for staff review (created pending + unpublished).
     var ownershipDoc by draft.ownershipDoc
     var processingDoc by remember { mutableStateOf(false) }
     // Curated browse area (Step 2 chips). Null until the host picks one (required).
     var region by draft.region
+    // The area the host typed after picking the "Other" chip. Sent as `region` in place of the
+    // chip — see AreaChoice. `chosenArea` is what is actually sent (null while unusable).
+    var customArea by draft.customArea
+    val chosenArea = com.quickin.app.AreaChoice.resolve(region, customArea)
     // The resort / compound the place sits in (Step 2). NONE until the host says otherwise, which
     // is itself a complete answer — plenty of places are not in a compound. Sent as resort_id or
     // resort_name; see ResortChoice.
     var resort by draft.resort
 
     // The catalog belongs to the area, so it is (re)requested whenever the area changes.
-    LaunchedEffect(region) { onLoadResorts(region) }
+    // A typed area ("Other") has no catalog: nothing is fetched, and a catalog resort picked under
+    // a curated chip is dropped, since it would set the region server-side and overrule the text.
+    LaunchedEffect(region) {
+        if (region == com.quickin.app.AreaChoice.OTHER) {
+            onLoadResorts(null)
+            if (resort.id != null) resort = ResortChoice.Selection.NONE
+        } else {
+            onLoadResorts(region)
+        }
+    }
     val resortsForArea = if (resortCatalog.region == region) resortCatalog.resorts else emptyList()
     // A resort chosen under a DIFFERENT area is dropped: picking a resort is what sets the region
     // server-side, so keeping it would quietly overrule the chip the host just tapped.
@@ -2468,6 +2496,9 @@ private fun AddListingTab(
         }
         1 -> when {
             region == null -> stringResource(com.quickin.app.R.string.listing_edit_needs_region)
+            // "Other" needs a usable typed area — the same rule the server applies (area-core.ts).
+            com.quickin.app.AreaChoice.blocker(region, customArea) != null ->
+                areaNameProblemMessage(com.quickin.app.AreaChoice.blocker(region, customArea)!!)
             // The resort itself is optional — "not in a compound" is a real answer. The one
             // combination refused is "Other" with no usable name, which the server cannot tell
             // apart from "no resort at all" and would therefore store as none. See ResortChoice.
@@ -2542,7 +2573,7 @@ private fun AddListingTab(
                             onGenerateDescription(
                                 title,
                                 location,
-                                region.orEmpty(),
+                                chosenArea.orEmpty(),
                                 propertyType,
                                 bedrooms.toIntOrNull() ?: 1,
                                 maxGuests.toIntOrNull() ?: 2,
@@ -2553,6 +2584,7 @@ private fun AddListingTab(
                     )
                     1 -> StepLocation(
                         region = region, onRegion = { region = it },
+                        customArea = customArea, onCustomArea = { customArea = it },
                         resort = resort, onResort = { resort = it },
                         resorts = resortsForArea,
                         resortsLoading = resortCatalog.isLoading,
@@ -2596,6 +2628,10 @@ private fun AddListingTab(
                         },
                         cancellationPolicy = cancellationPolicy,
                         onCancellationPolicy = { cancellationPolicy = it },
+                        checkInTime = checkInTime,
+                        onCheckInTime = { checkInTime = it },
+                        checkOutTime = checkOutTime,
+                        onCheckOutTime = { checkOutTime = it },
                         ownershipDoc = ownershipDoc,
                         processingDoc = processingDoc,
                         onPickDoc = { docPicker.launch(OwnershipDocLoader.PICKER_MIME_TYPES) },
@@ -2603,13 +2639,15 @@ private fun AddListingTab(
                         commission = commission
                     )
                     else -> StepReview(
-                        title = title, propertyType = propertyType, region = region,
+                        title = title, propertyType = propertyType, region = chosenArea,
                         resort = resortDisplayName(resort, resortsForArea),
                         location = location,
                         country = country, price = price, maxGuests = maxGuests,
                         bedrooms = bedrooms, beds = beds, bathrooms = bathrooms,
                         amenities = selectedAmenities, picked = pickedLatLng,
                         cancellationPolicy = cancellationPolicy,
+                        checkInTime = checkInTime,
+                        checkOutTime = checkOutTime,
                         ownershipDocAttached = ownershipDoc != null,
                         weeklyDiscount = weeklyDiscount, monthlyDiscount = monthlyDiscount,
                         weekendPrice = weekendPrice,
@@ -2653,11 +2691,12 @@ private fun AddListingTab(
                                 title, description, location, country, price,
                                 maxGuests, bedrooms, beds, bathrooms, propertyType, photos.toList(),
                                 selectedAmenities.toList(),
-                                pickedLatLng?.latitude, pickedLatLng?.longitude, region, resort,
+                                pickedLatLng?.latitude, pickedLatLng?.longitude, chosenArea, resort,
                                 cancellationPolicy, ownershipDoc,
                                 weeklyDiscount, monthlyDiscount,
                                 weekendPrice, WeekendSchedule.normalize(weekendDays),
-                                monthlyPricesAsDoubles(monthlyPrices)
+                                monthlyPricesAsDoubles(monthlyPrices),
+                                checkInTime, checkOutTime
                             )
                         } else if (canAdvance) {
                             step++
@@ -2871,6 +2910,8 @@ private fun PropertyTypeDropdown(selected: String, onSelected: (String) -> Unit)
 @Composable
 internal fun StepLocation(
     region: String?, onRegion: (String) -> Unit,
+    /** The area typed after picking the "Other" chip ([com.quickin.app.AreaChoice.OTHER]). */
+    customArea: String = "", onCustomArea: (String) -> Unit = {},
     /** The host's resort / compound answer, and the catalog to choose from. Optional by design —
      *  "not in a resort" is a real answer, and an empty catalog still leaves "Other". */
     resort: ResortChoice.Selection = ResortChoice.Selection.NONE,
@@ -2904,6 +2945,27 @@ internal fun StepLocation(
                 onClick = { onRegion(option) }
             )
         }
+        // Last: "Other", for a place outside the 12 (Siwa, Fayoum…). The typed name is sent as
+        // the same `region` field; see AreaChoice.
+        RegionChip(
+            label = stringResource(com.quickin.app.R.string.wizard_area_other),
+            selected = region == com.quickin.app.AreaChoice.OTHER,
+            onClick = { onRegion(com.quickin.app.AreaChoice.OTHER) }
+        )
+    }
+    val areaIsOther = region == com.quickin.app.AreaChoice.OTHER
+    if (areaIsOther) {
+        HostField(
+            customArea,
+            onCustomArea,
+            stringResource(com.quickin.app.R.string.wizard_area_type_name),
+            required = true,
+            placeholder = stringResource(com.quickin.app.R.string.wizard_area_placeholder)
+        )
+        // Not while still empty — the note above Next already asks for it.
+        com.quickin.app.AreaChoice.check(customArea)
+            ?.takeIf { it != com.quickin.app.AreaChoice.Problem.REQUIRED }
+            ?.let { Text(areaNameProblemMessage(it), color = ErrorRed, fontSize = 13.sp) }
     }
     // No "(required)" line under the chips any more: the heading above them carries the mark and
     // the note above Next says the same sentence, so a host who had skipped the area was reading
@@ -2918,13 +2980,26 @@ internal fun StepLocation(
     // The options are narrowed to the chosen area, because picking a resort also SETS the region
     // server-side and the two must not be able to disagree. Not marked required: a standalone flat
     // is not in a compound, and the only answer ever refused is "Other" with no name.
-    ResortDropdown(
-        selection = resort,
-        onSelection = onResort,
-        resorts = resorts,
-        loading = resortsLoading
-    )
-    if (resort.isOther) {
+    if (areaIsOther) {
+        // A typed area has no resort catalog: just an optional free-text compound, sent as
+        // resort_name (never resort_id). Blank is "not in a compound".
+        HostField(
+            resort.name.orEmpty(),
+            { onResort(if (it.isBlank()) ResortChoice.Selection.NONE else ResortChoice.Selection.other(it)) },
+            stringResource(com.quickin.app.R.string.wizard_area_resort_optional)
+        )
+        ResortChoice.check(resort.name)
+            ?.takeIf { resort.isOther && it != ResortChoice.Problem.REQUIRED }
+            ?.let { Text(resortNameProblemMessage(it), color = ErrorRed, fontSize = 13.sp) }
+    } else {
+        ResortDropdown(
+            selection = resort,
+            onSelection = onResort,
+            resorts = resorts,
+            loading = resortsLoading
+        )
+    }
+    if (resort.isOther && !areaIsOther) {
         HostField(
             resort.name.orEmpty(),
             { onResort(ResortChoice.Selection.other(it)) },
@@ -2937,7 +3012,7 @@ internal fun StepLocation(
             ?.let { Text(resortNameProblemMessage(it), color = ErrorRed, fontSize = 13.sp) }
     }
     Text(
-        if (resort.isOther) {
+        if (resort.isOther || areaIsOther) {
             stringResource(com.quickin.app.R.string.wizard_resort_other_note)
         } else {
             stringResource(com.quickin.app.R.string.wizard_resort_pick_note)
@@ -2962,7 +3037,10 @@ internal fun StepLocation(
     // deliberately does not gate the step, because a bounding box must never be the reason a
     // real property can't be listed. An ignored warning is badged for the operator who
     // approves the listing in /ops. See ListingGeoPolicy.kt.
-    ListingGeoPolicy.check(picked?.latitude, picked?.longitude, country, region)?.let { problem ->
+    ListingGeoPolicy.check(
+        picked?.latitude, picked?.longitude, country,
+        com.quickin.app.AreaChoice.resolve(region, customArea)
+    )?.let { problem ->
         Row(
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -3087,6 +3165,19 @@ private fun ResortDropdown(
     }
 }
 
+
+/** The localized sentence for a refused typed area — same split as [resortNameProblemMessage]. */
+@Composable
+internal fun areaNameProblemMessage(problem: com.quickin.app.AreaChoice.Problem): String = when (problem) {
+    com.quickin.app.AreaChoice.Problem.REQUIRED ->
+        stringResource(com.quickin.app.R.string.listing_area_name_required)
+    com.quickin.app.AreaChoice.Problem.LETTERS ->
+        stringResource(com.quickin.app.R.string.listing_area_name_letters)
+    com.quickin.app.AreaChoice.Problem.TOO_SHORT ->
+        stringResource(com.quickin.app.R.string.listing_area_name_too_short, com.quickin.app.AreaChoice.MIN_NAME_LETTERS)
+    com.quickin.app.AreaChoice.Problem.RESERVED ->
+        stringResource(com.quickin.app.R.string.listing_area_name_reserved)
+}
 
 /** What is wrong with the resort answer, or null when nothing is. Only "Other" is ever refused. */
 internal fun resortNameProblem(selection: ResortChoice.Selection): ResortChoice.Problem? =
@@ -3291,6 +3382,8 @@ internal fun StepDetails(
     onAddPhotos: () -> Unit, onRemovePhoto: (Int) -> Unit,
     selectedAmenities: List<String>, onToggleAmenity: (String) -> Unit,
     cancellationPolicy: String, onCancellationPolicy: (String) -> Unit,
+    checkInTime: String, onCheckInTime: (String) -> Unit,
+    checkOutTime: String, onCheckOutTime: (String) -> Unit,
     ownershipDoc: String?, processingDoc: Boolean, onPickDoc: () -> Unit,
     /**
      * String resource naming why the last picked document was refused (too large, not a shape we
@@ -3457,6 +3550,12 @@ internal fun StepDetails(
     CancellationPolicyPicker(
         selected = cancellationPolicy,
         onSelected = onCancellationPolicy
+    )
+
+    // Check-in / check-out times — required, pre-filled 14:00 / 12:00.
+    CheckTimesField(
+        checkInTime = checkInTime, onCheckInTime = onCheckInTime,
+        checkOutTime = checkOutTime, onCheckOutTime = onCheckOutTime
     )
 
     // Ownership/proof document — sending it queues the listing for staff review.
@@ -3861,6 +3960,8 @@ private fun StepReview(
     price: String, maxGuests: String, bedrooms: String, beds: String,
     bathrooms: String, amenities: List<String>, picked: LatLng?,
     cancellationPolicy: String, ownershipDocAttached: Boolean,
+    checkInTime: String = com.quickin.app.CheckTimes.DEFAULT_CHECK_IN,
+    checkOutTime: String = com.quickin.app.CheckTimes.DEFAULT_CHECK_OUT,
     weeklyDiscount: String = "0", monthlyDiscount: String = "0",
     weekendPrice: String = "", monthlyPricesCount: Int = 0
 ) {
@@ -3883,6 +3984,17 @@ private fun StepReview(
                 stringResource(com.quickin.app.R.string.cancel_policy_label),
                 stringResource(com.quickin.app.CancellationPolicy.from(cancellationPolicy).labelRes)
             )
+            run {
+                val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                ReviewRow(
+                    stringResource(com.quickin.app.R.string.check_times_check_in),
+                    com.quickin.app.CheckTimes.display(checkInTime, com.quickin.app.CheckTimes.DEFAULT_CHECK_IN, locale)
+                )
+                ReviewRow(
+                    stringResource(com.quickin.app.R.string.check_times_check_out),
+                    com.quickin.app.CheckTimes.display(checkOutTime, com.quickin.app.CheckTimes.DEFAULT_CHECK_OUT, locale)
+                )
+            }
             run {
                 val w = weeklyDiscount.toIntOrNull() ?: 0
                 val m = monthlyDiscount.toIntOrNull() ?: 0
@@ -4014,12 +4126,15 @@ private fun HostField(
     keyboardType: KeyboardType = KeyboardType.Text,
     modifier: Modifier = Modifier,
     /** Draws the burgundy asterisk. Set it on every field a step gates on. */
-    required: Boolean = false
+    required: Boolean = false,
+    /** Hint shown inside the empty field, e.g. example values. */
+    placeholder: String? = null
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { RequiredLabel(label, required) },
+        placeholder = placeholder?.let { { Text(it, color = Muted) } },
         singleLine = singleLine,
         minLines = if (singleLine) 1 else 3,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),

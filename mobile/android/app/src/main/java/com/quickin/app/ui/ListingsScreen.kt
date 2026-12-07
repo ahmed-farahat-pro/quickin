@@ -733,6 +733,7 @@ private fun destinationIcon(key: String?): androidx.compose.ui.graphics.vector.I
         com.quickin.app.DestinationIcon.SAILBOAT -> Icons.Filled.Sailing
         com.quickin.app.DestinationIcon.SHELL -> Icons.Filled.Spa
         com.quickin.app.DestinationIcon.MOUNTAIN -> Icons.Filled.Terrain
+        com.quickin.app.DestinationIcon.COMPASS -> Icons.Filled.Explore
         com.quickin.app.DestinationIcon.PLACE -> Icons.Filled.Place
     }
 

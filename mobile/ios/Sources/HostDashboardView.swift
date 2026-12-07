@@ -464,6 +464,12 @@ struct HostRequestCard: View {
                     Label {
                         Text("\(L.t("host.booking.guestPhone")): ")
                             .foregroundStyle(Color.qkMuted)
+                        // The number's country, from its dialing code ("🇪🇬 Egypt · ").
+                        + Text(verbatim: PhoneCountryRules.countryLabel(
+                            forPhone: phone,
+                            localeIdentifier: LocalizationManager.shared.lang.localeIdentifier
+                        ).map { "\($0) · " } ?? "")
+                            .foregroundStyle(Color.qkInk)
                         // Digits stay left-to-right even in the Arabic layout.
                         + Text(verbatim: "\u{2066}\(phone)\u{2069}")
                             .fontWeight(.semibold)
@@ -477,7 +483,8 @@ struct HostRequestCard: View {
                 .accessibilityLabel("\(L.t("host.booking.guestPhone")) \(phone)")
             }
             HStack {
-                Label("\(booking.guests) guest\(booking.guests == 1 ? "" : "s")", systemImage: "person.2.fill")
+                Label(String(format: L.t(booking.guests == 1 ? "explore.guest" : "explore.guests.plural"), booking.guests),
+                      systemImage: "person.2.fill")
                     .foregroundStyle(Color.qkMuted)
                 Spacer()
                 Text(booking.totalText)

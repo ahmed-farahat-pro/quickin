@@ -156,6 +156,8 @@ struct ListingDetailView: View {
                             amenitiesSection
                         }
                         Divider()
+                        checkTimesSection
+                        Divider()
                         cancellationPolicySection
                         Divider()
                         reviewsSection
@@ -841,6 +843,48 @@ struct ListingDetailView: View {
                         Spacer(minLength: 0)
                     }
                 }
+            }
+        }
+    }
+
+    // MARK: - Check-in / check-out
+
+    /// "Check-in & check-out" — the host-set times, in the reader's locale.
+    private var checkTimesSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(loc.t("checkTimes.title"))
+                .font(.title3).fontWeight(.semibold)
+                .foregroundStyle(Color.qkInk)
+            HStack(spacing: 24) {
+                checkTimeItem(
+                    icon: "arrow.down.right.circle",
+                    label: loc.t("checkTimes.checkIn"),
+                    value: CheckTimes.display(listing.checkInTime, fallback: CheckTimes.defaultCheckIn,
+                                              localeIdentifier: loc.lang.localeIdentifier)
+                )
+                checkTimeItem(
+                    icon: "arrow.up.left.circle",
+                    label: loc.t("checkTimes.checkOut"),
+                    value: CheckTimes.display(listing.checkOutTime, fallback: CheckTimes.defaultCheckOut,
+                                              localeIdentifier: loc.lang.localeIdentifier)
+                )
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private func checkTimeItem(icon: String, label: String, value: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 17))
+                .foregroundStyle(Color.qkBurgundy)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.qkMuted)
+                Text(value)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.qkInk)
             }
         }
     }

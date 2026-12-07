@@ -803,7 +803,10 @@ object BookingService {
         monthlyDiscount: Int = 0,
         weekendPrice: Double? = null,
         weekendDays: Collection<Int> = WeekendSchedule.defaultDays,
-        monthlyPrices: Map<String, Double> = emptyMap()
+        monthlyPrices: Map<String, Double> = emptyMap(),
+        /** "HH:MM"; anything unreadable falls back to the 14:00 / 12:00 defaults. */
+        checkInTime: String = CheckTimes.DEFAULT_CHECK_IN,
+        checkOutTime: String = CheckTimes.DEFAULT_CHECK_OUT
     ): CreateListingResult = withContext(Dispatchers.IO) {
         val body = JSONObject().apply {
             put("title", title)
@@ -837,6 +840,9 @@ object BookingService {
             put("amenities", amenityArr)
             // Host-set cancellation policy (flexible|moderate|strict); backend defaults to moderate.
             put("cancellation_policy", cancellationPolicy)
+            // Check-in / check-out times ("HH:MM").
+            put("check_in_time", CheckTimes.normalize(checkInTime) ?: CheckTimes.DEFAULT_CHECK_IN)
+            put("check_out_time", CheckTimes.normalize(checkOutTime) ?: CheckTimes.DEFAULT_CHECK_OUT)
             // Length-of-stay discounts (% off): weekly (≥7 nights) + monthly (≥28 nights).
             put("weekly_discount", weeklyDiscount.coerceIn(0, 100))
             put("monthly_discount", monthlyDiscount.coerceIn(0, 100))
@@ -1048,7 +1054,10 @@ object BookingService {
         weekendDays: Collection<Int>,
         monthlyPrices: Map<String, Double>,
         images: List<String>?,
-        ownershipDoc: String?
+        ownershipDoc: String?,
+        /** "HH:MM", or null to leave the stored time unchanged. */
+        checkInTime: String? = null,
+        checkOutTime: String? = null
     ): Listing = withContext(Dispatchers.IO) {
         val body = JSONObject().apply {
             put("title", title)
@@ -1077,6 +1086,8 @@ object BookingService {
             put("lat", lat ?: JSONObject.NULL)
             put("lng", lng ?: JSONObject.NULL)
             put("cancellation_policy", cancellationPolicy)
+            CheckTimes.normalize(checkInTime)?.let { put("check_in_time", it) }
+            CheckTimes.normalize(checkOutTime)?.let { put("check_out_time", it) }
             put("weekly_discount", weeklyDiscount.coerceIn(0, 100))
             put("monthly_discount", monthlyDiscount.coerceIn(0, 100))
             putWeekend(weekendPrice, weekendDays)
@@ -1362,7 +1373,9 @@ object BookingService {
         // to a guest who happens to host something — see Reservation.isViewerHost.
         hostId = o.optStringOrNull("host_id"),
         // Server-gated: present only once confirmed/completed AND paid. Rendered as-is.
-        hostPhone = o.optStringOrNull("host_phone")
+        hostPhone = o.optStringOrNull("host_phone"),
+        checkInTime = o.optStringOrNull("check_in_time"),
+        checkOutTime = o.optStringOrNull("check_out_time")
     )
 
     private fun parsePaymentReceipt(o: JSONObject): PaymentReceipt = PaymentReceipt(

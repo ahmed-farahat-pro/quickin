@@ -78,5 +78,26 @@ let real = R.named(localeIdentifier: "en_US")
 check(real.first?.country.iso == "EG", "Egypt pinned first")
 check(R.search(real, "saudi").first?.country.iso == "SA", "real names searchable")
 
+print("\ncountryForPhone — the flag beside a number we show")
+func cfp(_ v: String?) -> String? { R.countryForPhone(v)?.iso }
+for (v, want) in [
+    ("01012345678", "EG"), ("0223456789", "EG"), ("010 1234 5678", "EG"),
+    ("+201012345678", "EG"), ("00201012345678", "EG"), ("+20 100 123 4567", "EG"),
+    ("+966501234567", "SA"), ("+971501234567", "AE"), ("+447911123456", "GB"),
+    ("+212612345678", "MA"), ("+35312345678", "IE"),
+    ("+12125551234", "US"), ("+14165551234", "US"), ("+12685551234", "AG"), ("+79161234567", "RU"),
+    ("٠١٠١٢٣٤٥٦٧٨", "EG"), ("+٩٦٦٥٠١٢٣٤٥٦٧", "SA"),
+] {
+    check(cfp(v) == want, "\(v) → \(want)")
+}
+for v in [nil, "", "   ", "+", "+20", "1012345678", "asdf", "+999123456789",
+          "+••••••••5678", "•••••••5678", "0••••••5678"] as [String?] {
+    check(cfp(v) == nil, "\(v ?? "nil") → none")
+}
+check(R.countryLabel(forPhone: "01012345678", localeIdentifier: "en_US") == "🇪🇬 Egypt", "English label")
+check(R.countryLabel(forPhone: "01012345678", localeIdentifier: "ar") == "🇪🇬 مصر", "Arabic label")
+check(R.countryLabel(forPhone: "+33612345678", localeIdentifier: "fr_FR") == "🇫🇷 France", "French label")
+check(R.countryLabel(forPhone: "garbage", localeIdentifier: "en_US") == nil, "no label when unknown")
+
 print("\n\(checks - failures)/\(checks) passed")
 if failures > 0 { exit(1) }

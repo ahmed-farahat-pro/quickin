@@ -105,4 +105,23 @@ class DestinationRulesTest {
         assertNull(DestinationRules.kmNumber(chips.last().kmMarker))
         assertEquals("other", DestinationRules.selectArea(ListingQuery(region = "North Coast"), "other").area)
     }
+    @Test
+    fun `typed areas and the Other entry after the twelve get sensible icons and names`() {
+        // The shape GET /api/local/destinations now returns after the 12 (parseDestinations reads
+        // `custom` with optBoolean; org.json is a stub on the plain JVM, so the rows are built here).
+        val parsed = listOf(
+            dahab,
+            Destination(name = "Siwa", slug = "siwa", nameAr = "Siwa", icon = "map-pin", count = 2, custom = true),
+            Destination(name = "Other", slug = "other", nameAr = "أخرى", icon = "compass", count = 1, custom = true)
+        )
+        assertEquals(listOf("Dahab", "Siwa", "Other"), parsed.map { it.name })
+        assertEquals(listOf(false, true, true), parsed.map { it.custom })
+        assertEquals(DestinationIcon.PLACE, DestinationRules.iconFor(parsed[1].icon))
+        assertEquals(DestinationIcon.COMPASS, DestinationRules.iconFor(parsed[2].icon))
+        assertEquals("Siwa", DestinationRules.displayName(parsed[1], arabic = true))
+        assertEquals("Siwa", DestinationRules.find(parsed, "siwa")?.name)
+        assertTrue(DestinationRules.subAreasFor(parsed, "Siwa").isEmpty())
+        // A typed area is shown as typed wherever only its English value is known.
+        assertEquals("Siwa", DestinationRules.regionDisplayName("Siwa", arabic = true))
+    }
 }

@@ -124,6 +124,10 @@ data class Listing(
      * the detail screen and the refund a guest is quoted on cancel.
      */
     val cancellationPolicy: String = "moderate",
+    /** Host-set check-in time, 24-hour "HH:MM" (from "check_in_time"; default 14:00). See [CheckTimes]. */
+    val checkInTime: String = CheckTimes.DEFAULT_CHECK_IN,
+    /** Host-set check-out time, 24-hour "HH:MM" (from "check_out_time"; default 12:00). */
+    val checkOutTime: String = CheckTimes.DEFAULT_CHECK_OUT,
     /**
      * True when this listing's host has a verified identity (parsed from "host_verified";
      * defaults to false). Drives the "Verified ✓" trust chip shown next to the host.
@@ -862,7 +866,11 @@ data class Reservation(
      * confirmed/completed AND paid; otherwise null. Render it when non-null — never compute
      * visibility on the client.
      */
-    val hostPhone: String? = null
+    val hostPhone: String? = null,
+    /** The listing's check-in / check-out times ("HH:MM", from "check_in_time" / "check_out_time").
+     *  Null on older backends — shown with the 14:00 / 12:00 defaults then. See [CheckTimes]. */
+    val checkInTime: String? = null,
+    val checkOutTime: String? = null
 ) {
     val totalText: String
         get() = "EGP " + totalPrice.toInt()

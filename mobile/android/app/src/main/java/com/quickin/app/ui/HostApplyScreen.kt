@@ -605,6 +605,13 @@ private fun FromProfileCard(rows: List<Pair<String, String>>, errors: Map<String
                         fontSize = 12.sp
                     )
                     Text(value, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    // The phone's country, from its dialing code ("🇪🇬 Egypt").
+                    if (field == HostApplicationRules.PHONE) {
+                        val phoneLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                        com.quickin.app.PhoneCountryRules.countryLabel(value, phoneLocale)?.let {
+                            Text(it, color = Muted, fontSize = 12.sp)
+                        }
+                    }
                     errors[field]?.let {
                         Text(it, color = HostApplyErrorRed, fontSize = 12.sp, lineHeight = 16.sp)
                     }

@@ -1150,12 +1150,13 @@ private fun MainApp() {
             listing = editing,
             state = editListingState,
             onBack = { closeEditor() },
-            onSave = { title, description, location, country, region, resort, price, maxGuests, bedrooms, beds, bathrooms, propertyType, amenities, lat, lng, cancellationPolicy, weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices, images, ownershipDoc ->
+            onSave = { title, description, location, country, region, resort, price, maxGuests, bedrooms, beds, bathrooms, propertyType, amenities, lat, lng, cancellationPolicy, weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices, images, ownershipDoc, checkInTime, checkOutTime ->
                 hostViewModel.updateListing(
                     editing.id, title, description, location, country, region, resort, price,
                     maxGuests, bedrooms, beds, bathrooms, propertyType, amenities, lat, lng,
                     cancellationPolicy, weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays,
-                    monthlyPrices, images, ownershipDoc
+                    monthlyPrices, images, ownershipDoc,
+                    checkInTime = checkInTime, checkOutTime = checkOutTime
                 )
             },
             // The same AI description writer the add-listing wizard uses.
@@ -1525,11 +1526,12 @@ private fun MainApp() {
                 hostViewModel.resetCreate()
                 showAddListing = false
             },
-            onCreateListing = { title, description, location, country, price, maxGuests, bedrooms, beds, bathrooms, propertyType, photos, amenities, lat, lng, region, resort, cancellationPolicy, ownershipDoc, weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices ->
+            onCreateListing = { title, description, location, country, price, maxGuests, bedrooms, beds, bathrooms, propertyType, photos, amenities, lat, lng, region, resort, cancellationPolicy, ownershipDoc, weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices, checkInTime, checkOutTime ->
                 hostViewModel.createListing(
                     title, description, location, country, price,
                     maxGuests, bedrooms, beds, bathrooms, propertyType, photos, amenities, lat, lng, region, resort, cancellationPolicy, ownershipDoc,
-                    weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices
+                    weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices,
+                    checkInTime = checkInTime, checkOutTime = checkOutTime
                 )
             },
             onResetCreate = hostViewModel::resetCreate,
@@ -1610,11 +1612,12 @@ private fun MainApp() {
             // "Guest questions" — where Messages used to be, badged with the unanswered count.
             onOpenGuestQuestions = { showGuestQuestions = true },
             guestQuestionsUnanswered = hostCommentsState.unanswered,
-            onCreateListing = { title, description, location, country, price, maxGuests, bedrooms, beds, bathrooms, propertyType, photos, amenities, lat, lng, region, resort, cancellationPolicy, ownershipDoc, weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices ->
+            onCreateListing = { title, description, location, country, price, maxGuests, bedrooms, beds, bathrooms, propertyType, photos, amenities, lat, lng, region, resort, cancellationPolicy, ownershipDoc, weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices, checkInTime, checkOutTime ->
                 hostViewModel.createListing(
                     title, description, location, country, price,
                     maxGuests, bedrooms, beds, bathrooms, propertyType, photos, amenities, lat, lng, region, resort, cancellationPolicy, ownershipDoc,
-                    weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices
+                    weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices,
+                    checkInTime = checkInTime, checkOutTime = checkOutTime
                 )
             },
             onResetCreate = hostViewModel::resetCreate,

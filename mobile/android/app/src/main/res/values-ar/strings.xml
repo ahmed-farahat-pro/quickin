@@ -261,6 +261,14 @@
     <string name="wizard_resort_selected">المنتجع المختار</string>
     <string name="wizard_resort_type_name">اكتب اسم المنتجع أو الكمبوند</string>
     <string name="wizard_resort_other_note">سنعرض ما تكتبه للضيوف، وسيضيفه فريقنا إلى القائمة.</string>
+    <string name="wizard_area_other">أخرى</string>
+    <string name="wizard_area_type_name">اسم المنطقة</string>
+    <string name="wizard_area_placeholder">مثال: سيوة، الفيوم، مرسى علم</string>
+    <string name="wizard_area_resort_optional">المنتجع أو الكمبوند (اختياري)</string>
+    <string name="listing_area_name_required">من فضلك اكتب اسم المنطقة</string>
+    <string name="listing_area_name_letters">من فضلك اكتب اسم المنطقة بالحروف \u2014 لا يمكن أن يتكوّن من رموز أو أرقام فقط</string>
+    <string name="listing_area_name_too_short">يجب أن يحتوي اسم المنطقة على %1$d أحرف على الأقل</string>
+    <string name="listing_area_name_reserved">من فضلك اكتب الاسم الفعلي للمنطقة</string>
     <string name="wizard_resort_pick_note">اختر الكمبوند الذي يقع فيه مكانك. اختياره يحدد المنطقة تلقائيًا.</string>
     <string name="wizard_country">الدولة</string>
     <string name="wizard_gate_reason">السبب الذي ذكره فريقنا</string>
@@ -276,7 +284,7 @@
     <string name="wizard_price_night_egp">السعر / الليلة (ج.م)</string>
     <string name="wizard_amenities">المرافق</string>
     <string name="wizard_photos">الصور</string>
-    <string name="wizard_photos_hint">أضف صورة واحدة على الأقل، وحتى %1$d صور. الصورة الأولى هي صورة الغلاف.</string>
+    <string name="wizard_photos_hint">أضف صورة واحدة على الأقل، وحتى %1$d صورة. الصورة الأولى هي صورة الغلاف.</string>
     <string name="wizard_add_photos">إضافة صور</string>
     <string name="wizard_cover">الغلاف</string>
     <string name="wizard_remove_photo">إزالة الصورة</string>
@@ -445,6 +453,15 @@
     <string name="reservation_code_label">رمز الحجز</string>
     <string name="reservation_dates">التواريخ</string>
     <string name="reservation_guests_label">الضيوف</string>
+    <!-- Headcount on a booking, "1 guest" / "N guests" — host request cards and the reservation detail. -->
+    <plurals name="booking_guest_count">
+        <item quantity="zero">%1$d ضيف</item>
+        <item quantity="one">ضيف واحد</item>
+        <item quantity="two">ضيفان</item>
+        <item quantity="few">%1$d ضيوف</item>
+        <item quantity="many">%1$d ضيفًا</item>
+        <item quantity="other">%1$d ضيف</item>
+    </plurals>
     <string name="reservation_host_phone">هاتف المضيف</string>
     <string name="reservation_show_qr">اعرض رمز QR هذا عند تسجيل الوصول.</string>
     <string name="reservation_tap_to_open">اضغط لفتح بطاقة إقامتك</string>
@@ -1244,4 +1261,8 @@
     <string name="profile_gate_submit">حفظ ومتابعة</string>
     <string name="profile_gate_escape_guest">رحلاتي</string>
     <string name="profile_gate_escape_host">حجوزاتي</string>
+    <!-- Listing check-in / check-out times -->
+    <string name="check_times_title">تسجيل الوصول والمغادرة</string>
+    <string name="check_times_check_in">تسجيل الوصول</string>
+    <string name="check_times_check_out">تسجيل المغادرة</string>
 </resources>

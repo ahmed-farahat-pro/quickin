@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.ReportProblem
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -553,17 +555,39 @@ private fun ReservationPassBody(
 
         DetailRow(Icons.Filled.DateRange, stringResource(R.string.reservation_dates), reservation.dateRangeText)
         Spacer(Modifier.height(10.dp))
-        DetailRow(Icons.Filled.People, stringResource(R.string.reservation_guests_label), "${reservation.guests}")
+        // The listing's arrival / departure times (defaults 14:00 / 12:00 on older payloads).
+        val timesLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+        DetailRow(
+            Icons.Filled.Schedule,
+            stringResource(R.string.check_times_check_in),
+            com.quickin.app.CheckTimes.display(reservation.checkInTime, com.quickin.app.CheckTimes.DEFAULT_CHECK_IN, timesLocale)
+        )
+        Spacer(Modifier.height(10.dp))
+        DetailRow(
+            Icons.Filled.Schedule,
+            stringResource(R.string.check_times_check_out),
+            com.quickin.app.CheckTimes.display(reservation.checkOutTime, com.quickin.app.CheckTimes.DEFAULT_CHECK_OUT, timesLocale)
+        )
+        Spacer(Modifier.height(10.dp))
+        DetailRow(
+            Icons.Filled.People,
+            stringResource(R.string.reservation_guests_label),
+            pluralStringResource(R.plurals.booking_guest_count, reservation.guests, reservation.guests)
+        )
         Spacer(Modifier.height(10.dp))
         // The backend only sends host_phone once the stay is confirmed/completed AND paid — the
         // client never decides visibility, it just renders what it is given. Tapping dials.
         val hostPhone = reservation.hostPhone
         if (hostPhone != null) {
             val context = androidx.compose.ui.platform.LocalContext.current
+            // The number's country, from its dialing code: "🇪🇬 Egypt · 010…". The digits sit in an
+            // LTR isolate so they don't reorder in the Arabic layout.
+            val phoneLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+            val phoneCountry = com.quickin.app.PhoneCountryRules.countryLabel(hostPhone, phoneLocale)
             DetailRow(
                 Icons.Filled.Phone,
                 stringResource(R.string.reservation_host_phone),
-                hostPhone,
+                if (phoneCountry != null) "$phoneCountry · \u2066$hostPhone\u2069" else hostPhone,
                 onClick = {
                     val intent = android.content.Intent(
                         android.content.Intent.ACTION_DIAL,

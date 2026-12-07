@@ -420,7 +420,9 @@ class HostViewModel(application: Application) : AndroidViewModel(application) {
         monthlyDiscount: String = "0",
         weekendPrice: String = "",
         weekendDays: Collection<Int> = WeekendSchedule.defaultDays,
-        monthlyPrices: Map<String, Double> = emptyMap()
+        monthlyPrices: Map<String, Double> = emptyMap(),
+        checkInTime: String = CheckTimes.DEFAULT_CHECK_IN,
+        checkOutTime: String = CheckTimes.DEFAULT_CHECK_OUT
     ) {
         if (_create.value.isSubmitting) return
         val token = token() ?: run {
@@ -446,6 +448,10 @@ class HostViewModel(application: Application) : AndroidViewModel(application) {
         // so the host is told here rather than by a 400 after the form has been filled in.
         seasonalProblem(weekendPrice, weekendDays, monthlyPrices)?.let {
             _create.value = CreateListingUiState(error = it)
+            return
+        }
+        if (CheckTimes.normalize(checkInTime) == null || CheckTimes.normalize(checkOutTime) == null) {
+            _create.value = CreateListingUiState(error = "Set a valid check-in and check-out time.")
             return
         }
         _create.value = CreateListingUiState(isSubmitting = true)
@@ -475,7 +481,9 @@ class HostViewModel(application: Application) : AndroidViewModel(application) {
                     monthlyDiscount = monthlyDiscount.toIntOrNull()?.coerceIn(0, 100) ?: 0,
                     weekendPrice = ListingPricingRules.checkPrice(weekendPrice).getOrNull(),
                     weekendDays = weekendDays,
-                    monthlyPrices = monthlyPrices.filterValues { it > 0.0 }
+                    monthlyPrices = monthlyPrices.filterValues { it > 0.0 },
+                    checkInTime = checkInTime,
+                    checkOutTime = checkOutTime
                 )
                 _create.value = CreateListingUiState(
                     created = result.listing,
@@ -551,7 +559,10 @@ class HostViewModel(application: Application) : AndroidViewModel(application) {
         weekendDays: Collection<Int>,
         monthlyPrices: Map<String, Double>,
         images: List<String>?,
-        ownershipDoc: String?
+        ownershipDoc: String?,
+        /** "HH:MM", or null to leave the stored time alone. */
+        checkInTime: String? = null,
+        checkOutTime: String? = null
     ) {
         if (_edit.value.isSaving) return
         val token = token() ?: run {
@@ -577,6 +588,12 @@ class HostViewModel(application: Application) : AndroidViewModel(application) {
         }
         seasonalProblem(weekendPrice, weekendDays, monthlyPrices)?.let {
             _edit.value = EditListingUiState(listingId = listingId, error = it)
+            return
+        }
+        if ((checkInTime != null && CheckTimes.normalize(checkInTime) == null) ||
+            (checkOutTime != null && CheckTimes.normalize(checkOutTime) == null)
+        ) {
+            _edit.value = EditListingUiState(listingId = listingId, error = "Set a valid check-in and check-out time.")
             return
         }
         val price = pricePerNight.toDoubleOrNull() ?: 0.0
@@ -617,7 +634,9 @@ class HostViewModel(application: Application) : AndroidViewModel(application) {
                     weekendDays = weekendDays,
                     monthlyPrices = monthlyPrices.filterValues { it > 0.0 },
                     images = images,
-                    ownershipDoc = ownershipDoc
+                    ownershipDoc = ownershipDoc,
+                    checkInTime = checkInTime,
+                    checkOutTime = checkOutTime
                 )
                 _edit.value = EditListingUiState(listingId = listingId, saved = updated)
                 // The edit put the listing back in review — reflect that on the host's card in place.

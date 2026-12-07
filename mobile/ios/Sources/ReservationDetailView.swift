@@ -1155,7 +1155,18 @@ struct ReservationDetailView: View {
         VStack(spacing: 0) {
             detailRow(icon: "calendar", label: "Dates", value: detail.dateRangeText)
             Divider()
-            detailRow(icon: "person.2.fill", label: "Guests", value: "\(detail.guests) guest\(detail.guests == 1 ? "" : "s")")
+            // The listing's arrival / departure times (defaults 14:00 / 12:00).
+            detailRow(icon: "arrow.down.right.circle", label: loc.t("checkTimes.checkIn"),
+                      value: CheckTimes.display(detail.checkInTime, fallback: CheckTimes.defaultCheckIn,
+                                                localeIdentifier: loc.lang.localeIdentifier))
+            Divider()
+            detailRow(icon: "arrow.up.left.circle", label: loc.t("checkTimes.checkOut"),
+                      value: CheckTimes.display(detail.checkOutTime, fallback: CheckTimes.defaultCheckOut,
+                                                localeIdentifier: loc.lang.localeIdentifier))
+            Divider()
+            // Localized "1 guest" / "N guests" — the host reads the headcount here too.
+            detailRow(icon: "person.2.fill", label: L.t("explore.guests"),
+                      value: String(format: L.t(detail.guests == 1 ? "explore.guest" : "explore.guests.plural"), detail.guests))
             Divider()
             detailRow(icon: "creditcard.fill", label: "Total", value: detail.totalText)
             // Sent by the server only once the stay is confirmed and paid.
@@ -1179,6 +1190,13 @@ struct ReservationDetailView: View {
                 Text(loc.t("reservation.hostPhone"))
                     .foregroundStyle(Color.qkMuted)
                 Spacer()
+                // The number's country, from its dialing code ("🇪🇬 Egypt").
+                if let country = PhoneCountryRules.countryLabel(forPhone: phone, localeIdentifier: loc.lang.localeIdentifier) {
+                    Text(verbatim: country)
+                        .foregroundStyle(Color.qkInk)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
                 // Digits stay left-to-right even in the Arabic layout.
                 Text(verbatim: "\u{2066}\(phone)\u{2069}")
                     .fontWeight(.semibold)

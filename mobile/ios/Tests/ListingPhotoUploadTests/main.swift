@@ -77,6 +77,18 @@ check(ListingPhotoUpload.maxRequestBytes < 4_190_000,
       "the budget stays under the smallest body measured to reach the function")
 
 // ---------------------------------------------------------------------------
+print("\nthe 15-photo cap (raised from 10) still fits the request wall")
+// ---------------------------------------------------------------------------
+
+let fifteen = (0..<15).map { i in photo(BIG) + String(i) }
+let fifteenPlan = ListingPhotoUpload.plan(photos: fifteen, fixedBytes: 2_000)
+check(fifteenPlan.withCreate + fifteenPlan.appended.flatMap { $0 } == fifteen,
+      "all fifteen photos are sent, in display order, cover first")
+check(requestSizes(fifteenPlan, fixedBytes: 2_000, docBytes: 0)
+        .allSatisfy { $0 <= ListingPhotoUpload.maxRequestBytes },
+      "every request for fifteen photos is under the budget")
+
+// ---------------------------------------------------------------------------
 print("\nthe create request always carries a photo (the backend refuses a listing without one)")
 // ---------------------------------------------------------------------------
 

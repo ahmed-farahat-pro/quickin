@@ -119,7 +119,9 @@ fun EditListingScreen(
         propertyType: String, amenities: List<String>, lat: Double?, lng: Double?,
         cancellationPolicy: String, weeklyDiscount: String, monthlyDiscount: String,
         weekendPrice: String, weekendDays: List<Int>, monthlyPrices: Map<String, Double>,
-        images: List<String>?, ownershipDoc: String?
+        images: List<String>?, ownershipDoc: String?,
+        /** "HH:MM", or null when unchanged (the stored time is then left alone). */
+        checkInTime: String?, checkOutTime: String?
     ) -> Unit,
     // ---- AI listing-description writer (shared with the add-listing wizard) ----
     aiWriter: AiWriterUiState = AiWriterUiState(),
@@ -150,15 +152,26 @@ fun EditListingScreen(
     var description by remember(listing.id) { mutableStateOf(seed.description) }
     var location by remember(listing.id) { mutableStateOf(seed.location) }
     var country by remember(listing.id) { mutableStateOf(seed.country) }
-    // Null when the listing's stored area isn't one of the curated REGIONS — the host has to pick
-    // one before saving, exactly as the wizard requires on create.
+    // The area chip: a curated region, or AreaChoice.OTHER with the stored text prefilled when the
+    // listing's area is one a host typed ("Siwa"). Null only when the listing has no area at all.
     var region by remember(listing.id) { mutableStateOf(seed.region) }
+    var customArea by remember(listing.id) { mutableStateOf(seed.customArea) }
+    val chosenArea = com.quickin.app.AreaChoice.resolve(region, customArea)
     var resort by remember(listing.id) { mutableStateOf(seed.resort) }
 
     // The catalog belongs to the area, so it follows whatever area is currently picked. The
     // listing's OWN resort is kept in the list even when the area's catalog no longer carries it —
     // an admin may have deactivated it since — so the picker can still name what the listing says.
-    LaunchedEffect(region) { onLoadResorts(region) }
+    // A typed area has no catalog; a catalog resort can't sit under it (the server would derive
+    // the region back from the resort and overrule the typed text), so it is dropped.
+    LaunchedEffect(region) {
+        if (region == com.quickin.app.AreaChoice.OTHER) {
+            onLoadResorts(null)
+            if (resort.id != null) resort = ResortChoice.Selection.NONE
+        } else {
+            onLoadResorts(region)
+        }
+    }
     val resortsForArea = remember(resortCatalog, region, listing.id) {
         val loaded = if (resortCatalog.region == region) resortCatalog.resorts else emptyList()
         val own = seed.resort.id
@@ -201,6 +214,8 @@ fun EditListingScreen(
     val photos = remember(listing.id) { mutableStateListOf<String>().apply { addAll(seed.photos) } }
     val selectedAmenities = remember(listing.id) { mutableStateListOf<String>().apply { addAll(seed.amenities) } }
     var cancellationPolicy by remember(listing.id) { mutableStateOf(seed.cancellationPolicy) }
+    var checkInTime by remember(listing.id) { mutableStateOf(seed.checkInTime) }
+    var checkOutTime by remember(listing.id) { mutableStateOf(seed.checkOutTime) }
     var pickedLatLng by remember(listing.id) { mutableStateOf(seed.latLng) }
     // A freshly attached ownership document, or null to keep whatever the listing already has.
     var ownershipDoc by remember(listing.id) { mutableStateOf<String?>(null) }
@@ -279,6 +294,7 @@ fun EditListingScreen(
         description != seed.description ||
         location != seed.location ||
         country != seed.country ||
+        chosenArea != com.quickin.app.AreaChoice.resolve(seed.region, seed.customArea) ||
         region != seed.region ||
         resort != seed.resort ||
         propertyType != seed.propertyType ||
@@ -294,6 +310,8 @@ fun EditListingScreen(
         monthlyPricesAsDoubles(monthlyPrices) != monthlyPricesAsDoubles(seed.monthlyPrices) ||
         selectedAmenities.toSet() != seed.amenities.toSet() ||
         cancellationPolicy != seed.cancellationPolicy ||
+        checkInTime != seed.checkInTime ||
+        checkOutTime != seed.checkOutTime ||
         pickedLatLng?.latitude != seed.latLng?.latitude ||
         pickedLatLng?.longitude != seed.latLng?.longitude ||
         photosChanged ||
@@ -324,6 +342,8 @@ fun EditListingScreen(
         letterCount(location) < MIN_LOCATION_LETTERS ->
             stringResource(R.string.listing_blocked_location, MIN_LOCATION_LETTERS)
         region == null -> stringResource(R.string.listing_edit_needs_region)
+        com.quickin.app.AreaChoice.blocker(region, customArea) != null ->
+            areaNameProblemMessage(com.quickin.app.AreaChoice.blocker(region, customArea)!!)
         // Optional, like everywhere else — only "Other" with no usable name is refused. See
         // ResortChoice.
         resortNameProblem(resort) != null -> resortNameProblemMessage(resortNameProblem(resort)!!)
@@ -406,7 +426,7 @@ fun EditListingScreen(
                         onGenerateDescription(
                             title,
                             location,
-                            region.orEmpty(),
+                            chosenArea.orEmpty(),
                             propertyType,
                             bedrooms.toIntOrNull() ?: 1,
                             maxGuests.toIntOrNull() ?: 2,
@@ -419,6 +439,7 @@ fun EditListingScreen(
                 SectionHeader(stringResource(R.string.listing_edit_section_location))
                 StepLocation(
                     region = region, onRegion = { region = it },
+                    customArea = customArea, onCustomArea = { customArea = it },
                     resort = resort, onResort = { resort = it },
                     resorts = resortsForArea,
                     resortsLoading = resortCatalog.isLoading,
@@ -465,6 +486,10 @@ fun EditListingScreen(
                     },
                     cancellationPolicy = cancellationPolicy,
                     onCancellationPolicy = { cancellationPolicy = it },
+                    checkInTime = checkInTime,
+                    onCheckInTime = { checkInTime = it },
+                    checkOutTime = checkOutTime,
+                    onCheckOutTime = { checkOutTime = it },
                     ownershipDoc = ownershipDoc,
                     processingDoc = processingDoc,
                     onPickDoc = { docPicker.launch(OwnershipDocLoader.PICKER_MIME_TYPES) },
@@ -565,7 +590,7 @@ fun EditListingScreen(
                     onClick = {
                         showSaveConfirm = false
                         onSave(
-                            title, description, location, country, region,
+                            title, description, location, country, chosenArea,
                             // null when the host never touched the resort — the columns are then
                             // left alone rather than being rewritten with what we happen to hold.
                             resort.takeIf { it != seed.resort },
@@ -577,7 +602,9 @@ fun EditListingScreen(
                             monthlyPricesAsDoubles(monthlyPrices),
                             // null leaves the listing's photos untouched.
                             if (photosChanged) photos.toList() else null,
-                            ownershipDoc
+                            ownershipDoc,
+                            checkInTime.takeIf { it != seed.checkInTime },
+                            checkOutTime.takeIf { it != seed.checkOutTime }
                         )
                     },
                     shape = RoundedCornerShape(14.dp),
@@ -746,6 +773,8 @@ private data class ListingFormSeed(
     val location: String,
     val country: String,
     val region: String?,
+    /** The stored area when it isn't a curated one ([region] is then AreaChoice.OTHER). */
+    val customArea: String,
     /** What the listing arrived with: a catalog id, the host's own text, or neither. */
     val resort: ResortChoice.Selection,
     val propertyType: String,
@@ -763,6 +792,9 @@ private data class ListingFormSeed(
     val photos: List<String>,
     val amenities: List<String>,
     val cancellationPolicy: String,
+    /** Check-in / check-out times, "HH:MM". */
+    val checkInTime: String = com.quickin.app.CheckTimes.DEFAULT_CHECK_IN,
+    val checkOutTime: String = com.quickin.app.CheckTimes.DEFAULT_CHECK_OUT,
     val latLng: LatLng?
 ) {
     companion object {
@@ -771,8 +803,9 @@ private data class ListingFormSeed(
             description = listing.description.orEmpty(),
             location = listing.location.orEmpty(),
             country = listing.country?.takeUnless { it.isBlank() } ?: "Egypt",
-            // Only a curated area can be sent back; anything else means "the host must pick one".
-            region = REGIONS.firstOrNull { it.equals(listing.region, ignoreCase = true) },
+            // A curated area → its chip; a typed one → "Other" with the text prefilled.
+            region = com.quickin.app.AreaChoice.seed(listing.region, REGIONS).first,
+            customArea = com.quickin.app.AreaChoice.seed(listing.region, REGIONS).second,
             // Only the free-text name seeds the box: when the listing points at a catalog row,
             // `resort` is that row's name, and re-sending it as text would ask the server to
             // re-resolve a question it has already answered.
@@ -806,6 +839,8 @@ private data class ListingFormSeed(
             photos = listing.sortedImageUrls,
             amenities = listing.amenities,
             cancellationPolicy = listing.cancellationPolicy,
+            checkInTime = listing.checkInTime,
+            checkOutTime = listing.checkOutTime,
             latLng = if (listing.lat != null && listing.lng != null) LatLng(listing.lat, listing.lng) else null
         )
     }

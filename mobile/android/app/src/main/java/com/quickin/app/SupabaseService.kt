@@ -608,6 +608,8 @@ object SupabaseService {
             rating = o.optDouble("rating", 0.0).takeUnless { it.isNaN() } ?: 0.0,
             reviewCount = o.optInt("review_count", 0),
             cancellationPolicy = o.optString("cancellation_policy").ifBlank { "moderate" },
+            checkInTime = CheckTimes.normalize(o.optStringOrNull("check_in_time")) ?: CheckTimes.DEFAULT_CHECK_IN,
+            checkOutTime = CheckTimes.normalize(o.optStringOrNull("check_out_time")) ?: CheckTimes.DEFAULT_CHECK_OUT,
             hostVerified = o.optBoolean("host_verified", false),
             // Moderation state for the host's own listings; absent on public feeds → "approved".
             approvalStatus = o.optString("approval_status").ifBlank { "approved" },
@@ -678,7 +680,8 @@ internal fun parseDestinations(body: String): List<Destination> {
                 nameAr = o.optStringOrNull("name_ar"),
                 icon = o.optStringOrNull("icon"),
                 count = o.optInt("count", 0),
-                subAreas = subAreas
+                subAreas = subAreas,
+                custom = o.optBoolean("custom", false)
             )
         )
     }

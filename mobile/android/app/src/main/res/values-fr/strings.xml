@@ -224,6 +224,14 @@
     <string name="wizard_resort_selected">Complexe sélectionné</string>
     <string name="wizard_resort_type_name">Saisissez le nom du complexe ou de la résidence</string>
     <string name="wizard_resort_other_note">Nous afficherons ce que vous saisissez aux voyageurs, et notre équipe l\'ajoutera à la liste.</string>
+    <string name="wizard_area_other">Autre</string>
+    <string name="wizard_area_type_name">Nom de la zone</string>
+    <string name="wizard_area_placeholder">ex. Siwa, Fayoum, Marsa Alam</string>
+    <string name="wizard_area_resort_optional">Resort ou résidence (facultatif)</string>
+    <string name="listing_area_name_required">Saisissez le nom de la zone</string>
+    <string name="listing_area_name_letters">Écrivez le nom de la zone en toutes lettres \u2014 il ne peut pas contenir uniquement des symboles ou des chiffres</string>
+    <string name="listing_area_name_too_short">Le nom de la zone doit contenir au moins %1$d lettres</string>
+    <string name="listing_area_name_reserved">Saisissez le vrai nom de la zone</string>
     <string name="wizard_resort_pick_note">Choisissez la résidence où se trouve votre logement. Ce choix définit aussi la zone.</string>
     <string name="wizard_country">Pays</string>
     <string name="wizard_gate_reason">Motif indiqué par notre équipe</string>
@@ -394,6 +402,12 @@
     <string name="reservation_code_label">Code de réservation</string>
     <string name="reservation_dates">Dates</string>
     <string name="reservation_guests_label">Voyageurs</string>
+    <!-- Headcount on a booking, "1 guest" / "N guests" — host request cards and the reservation detail. -->
+    <plurals name="booking_guest_count">
+        <item quantity="one">%1$d voyageur</item>
+        <item quantity="many">%1$d voyageurs</item>
+        <item quantity="other">%1$d voyageurs</item>
+    </plurals>
     <string name="reservation_host_phone">Téléphone de l\'hôte</string>
     <string name="reservation_show_qr">Présentez ce code QR à l\'arrivée.</string>
     <string name="reservation_tap_to_open">Appuyez pour ouvrir votre pass de séjour</string>
@@ -1136,4 +1150,8 @@
     <string name="profile_gate_submit">Enregistrer et continuer</string>
     <string name="profile_gate_escape_guest">Mes voyages</string>
     <string name="profile_gate_escape_host">Mes réservations</string>
+    <!-- Listing check-in / check-out times -->
+    <string name="check_times_title">Arrivée et départ</string>
+    <string name="check_times_check_in">Arrivée</string>
+    <string name="check_times_check_out">Départ</string>
 </resources>

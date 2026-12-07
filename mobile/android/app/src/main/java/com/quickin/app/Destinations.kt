@@ -27,12 +27,16 @@ data class Destination(
     val nameAr: String? = null,
     val icon: String? = null,
     val count: Int = 0,
-    val subAreas: List<SubArea> = emptyList()
+    val subAreas: List<SubArea> = emptyList(),
+    /** True for an area a host TYPED ("Siwa") or the catch-all "Other" entry, which the server
+     *  appends after the 12 curated regions. Such entries have no sub-areas and their `name_ar`
+     *  is the host's own text. Nothing in the app assumes the rail holds exactly 12 entries. */
+    val custom: Boolean = false
 )
 
 /** The rail's icon vocabulary. The UI maps each to a Material icon; [PLACE] is the fallback. */
 enum class DestinationIcon {
-    WAVES, SUNRISE, WIND, LANDMARK, BUILDING, PYRAMID, ANCHOR, UMBRELLA, FISH, SAILBOAT, SHELL, MOUNTAIN, PLACE
+    WAVES, SUNRISE, WIND, LANDMARK, BUILDING, PYRAMID, ANCHOR, UMBRELLA, FISH, SAILBOAT, SHELL, MOUNTAIN, COMPASS, PLACE
 }
 
 /**
@@ -55,6 +59,8 @@ object DestinationRules {
         "sailboat" -> DestinationIcon.SAILBOAT
         "shell" -> DestinationIcon.SHELL
         "mountain" -> DestinationIcon.MOUNTAIN
+        // The catch-all "Other" rail entry. A typed area sends "map-pin", which is the fallback.
+        "compass" -> DestinationIcon.COMPASS
         else -> DestinationIcon.PLACE
     }
 
@@ -84,7 +90,8 @@ object DestinationRules {
         "Dahab" to "دهب"
     )
 
-    /** Display name for a region known only by its English value. */
+    /** Display name for a region known only by its English value. A host-typed area ("Siwa") has
+     *  no entry in [REGION_NAMES_AR] and is shown exactly as the host wrote it. */
     fun regionDisplayName(region: String, arabic: Boolean): String =
         displayName(region, REGION_NAMES_AR[region], arabic)
 

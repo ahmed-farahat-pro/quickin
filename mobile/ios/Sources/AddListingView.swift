@@ -45,10 +45,31 @@ enum ListingFormOptions {
         )
     }
 
+    /// The resort answer the listing write actually carries. Under a typed
+    /// ("Other") area there is no resort catalog, so the only answer is the
+    /// optional free text: `.other` when something was typed, `.none` otherwise.
+    static func effectiveResort(
+        _ resort: ResortChoice.Selection, typedName: String, areaIsOther: Bool
+    ) -> ResortChoice.Selection {
+        guard areaIsOther else { return resort }
+        return ResortChoice.normalizeName(typedName) == nil ? .none : .other
+    }
+
     static func propertyTypes(including current: String?) -> [String] {
         guard let current = current?.trimmingCharacters(in: .whitespaces), !current.isEmpty,
               !propertyTypes.contains(current) else { return propertyTypes }
         return propertyTypes + [current]
+    }
+}
+
+// MARK: - Typed area sentence
+
+extension AreaChoice {
+    /// The sentence for a typed-area problem, localized. `tooShort` names the
+    /// floor, so every string is formatted with one `%@` (the others ignore it).
+    @MainActor
+    static func message(_ problem: Problem) -> String {
+        String(format: L.t("listing.blocked.areaName.\(problem.code.rawValue)"), "\(minNameLetters)")
     }
 }
 
@@ -283,6 +304,11 @@ struct AddListingView: View {
     /// `cancellation_policy`). Defaults to moderate.
     @State private var cancellationPolicy: CancellationPolicy = .moderate
 
+    /// Check-in / check-out times ("HH:MM"), set in the Details step. Required,
+    /// pre-filled with the 14:00 / 12:00 defaults.
+    @State private var checkInTime = CheckTimes.defaultCheckIn
+    @State private var checkOutTime = CheckTimes.defaultCheckOut
+
     /// Length-of-stay discounts the host sets in the Details step (sent as
     /// `weekly_discount` / `monthly_discount`). `0` means no discount.
     @State private var weeklyDiscount = 0
@@ -312,6 +338,18 @@ struct AddListingView: View {
     private let regions = ListingFormOptions.regions
     /// Chosen region (nil until the host taps one). Required to advance.
     @State private var region: String?
+    /// "Other" — the area isn't one of the curated chips; `areaName` is what the
+    /// host typed, sent as the same `region` field. See AreaChoice.
+    @State private var areaIsOther = false
+    @State private var areaName = ""
+    /// The `region` value the wizard sends: the chip, or the typed area.
+    private var effectiveRegion: String? {
+        AreaChoice.regionValue(chip: region, isOther: areaIsOther, typedName: areaName)
+    }
+    /// The resort answer as sent — a typed area has no catalog, only free text.
+    private var effectiveResort: ResortChoice.Selection {
+        ListingFormOptions.effectiveResort(resort, typedName: resortName, areaIsOther: areaIsOther)
+    }
 
     /// The resort / compound the place sits in. `.none` until the host says
     /// otherwise, which is a complete answer — plenty of places are not in one.
@@ -429,12 +467,16 @@ struct AddListingView: View {
         return nil
     }
     private var step2Blocker: String? {
-        if region == nil { return L.t("listing.blocked.region") }
+        if areaIsOther {
+            if let problem = AreaChoice.check(areaName) { return AreaChoice.message(problem) }
+        } else if region == nil {
+            return L.t("listing.blocked.region")
+        }
         // Only "Other" with no usable name is refused. Picking it and leaving the
         // box blank is not "no resort": the server cannot tell the two apart, so
         // it would save the listing with none at all and throw the host's answer
         // away silently. See ResortChoice.
-        if let resortProblem = ResortChoice.blocker(resort, typedName: resortName) {
+        if let resortProblem = ResortChoice.blocker(effectiveResort, typedName: resortName) {
             return resortProblem
         }
         if letterCount(location) < Self.minLocationLetters {
@@ -555,6 +597,8 @@ struct AddListingView: View {
                         stepCard { LocationStep(
                             region: $region,
                             regions: regions,
+                            areaIsOther: $areaIsOther,
+                            areaName: $areaName,
                             resort: $resort,
                             resortName: $resortName,
                             resorts: resorts,
@@ -581,6 +625,8 @@ struct AddListingView: View {
                             priceText: $priceText,
                             selectedAmenities: $selectedAmenities,
                             cancellationPolicy: $cancellationPolicy,
+                            checkInTime: $checkInTime,
+                            checkOutTime: $checkOutTime,
                             weeklyDiscount: $weeklyDiscount,
                             monthlyDiscount: $monthlyDiscount,
                             weekendPrice: $weekendPrice,
@@ -597,7 +643,7 @@ struct AddListingView: View {
                         stepCard { ReviewStep(
                             title: title,
                             propertyType: propertyType,
-                            region: region,
+                            region: effectiveRegion,
                             resort: resortSummary,
                             location: location,
                             country: country,
@@ -610,6 +656,8 @@ struct AddListingView: View {
                             photoCount: photos.count,
                             amenities: orderedAmenities,
                             cancellationPolicy: cancellationPolicy,
+                            checkInTime: checkInTime,
+                            checkOutTime: checkOutTime,
                             weeklyDiscount: weeklyDiscount,
                             monthlyDiscount: monthlyDiscount,
                             hasOwnershipDoc: !ownershipDoc.isEmpty,
@@ -839,7 +887,8 @@ struct AddListingView: View {
     /// list empty and the picker still offers "Other", because a catalog that
     /// didn't load must never be the reason a host can't finish a listing.
     private func loadResorts() async {
-        guard let region, !region.isEmpty else {
+        // A typed ("Other") area has no catalog to fetch — only free text.
+        guard !areaIsOther, let region, !region.isEmpty else {
             resorts = []
             if case .catalog = resort { resort = .none }
             return
@@ -859,7 +908,7 @@ struct AddListingView: View {
     /// What the review step shows for the resort: the catalog name, the text the
     /// host typed, or nothing when they aren't in one.
     private var resortSummary: String? {
-        switch resort {
+        switch effectiveResort {
         case .none:
             return nil
         case .other:
@@ -884,7 +933,7 @@ struct AddListingView: View {
         let input = AIService.ListingDescriptionInput(
             title: title.trimmingCharacters(in: .whitespaces),
             location: location.trimmingCharacters(in: .whitespaces),
-            region: region,
+            region: effectiveRegion,
             propertyType: propertyType,
             bedrooms: bedrooms,
             maxGuests: maxGuests,
@@ -946,13 +995,13 @@ struct AddListingView: View {
             return
         }
 
-        let resortPayload = ResortChoice.payload(resort, typedName: resortName)
+        let resortPayload = ResortChoice.payload(effectiveResort, typedName: resortName)
         let payload = HostService.NewListing(
             title: title.trimmingCharacters(in: .whitespaces),
             description: description.trimmingCharacters(in: .whitespaces),
             location: location.trimmingCharacters(in: .whitespaces),
             country: country.trimmingCharacters(in: .whitespaces),
-            region: region,
+            region: effectiveRegion,
             resortId: resortPayload.resortId,
             resortName: resortPayload.resortName,
             pricePerNight: price,
@@ -964,6 +1013,8 @@ struct AddListingView: View {
             images: photos.map(\.url),
             amenities: orderedAmenities,
             cancellationPolicy: cancellationPolicy,
+            checkInTime: checkInTime,
+            checkOutTime: checkOutTime,
             weeklyDiscount: weeklyDiscount,
             monthlyDiscount: monthlyDiscount,
             weekendPrice: weekendRate,
@@ -1129,6 +1180,10 @@ private struct LocationStep: View {
     @ObservedObject private var loc = LocalizationManager.shared
     @Binding var region: String?
     let regions: [String]
+    /// The final "Other" chip and the area name typed with it (AreaChoice).
+    /// While it is on, `region` is nil and the typed text is what gets sent.
+    @Binding var areaIsOther: Bool
+    @Binding var areaName: String
     /// The host's resort / compound answer, and the free text that goes with
     /// `.other`. Optional by design — "not in a resort" is a real answer.
     @Binding var resort: ResortChoice.Selection
@@ -1154,9 +1209,22 @@ private struct LocationStep: View {
         // drops the precise pin. Three rungs of one ladder, widest first.
         FieldLabel(L.t("listing.edit.field.area"), required: true)
         regionPicker
-        Text(L.t("listing.wizard.areaHint"))
+        if areaIsOther {
+            WizardTextField(L.t("listing.area.otherPlaceholder"), text: $areaName)
+                .textInputAutocapitalization(.words)
+            // Under the box, but not while it is still empty — the blocker note
+            // above Next already asks for the name.
+            if let problem = AreaChoice.check(areaName), problem.code != .required {
+                Text(AreaChoice.message(problem))
+                    .font(.footnote)
+                    .foregroundStyle(Color.qkBurgundy)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        Text(areaIsOther ? L.t("listing.area.otherHint") : L.t("listing.wizard.areaHint"))
             .font(.footnote)
             .foregroundStyle(Color.qkMuted)
+            .fixedSize(horizontal: false, vertical: true)
 
         // The compound, directly under the area it belongs to. The web listing
         // form has asked this since the catalog shipped and both apps never did,
@@ -1169,8 +1237,21 @@ private struct LocationStep: View {
         // disagree. Not marked required: a standalone flat is not in a compound,
         // and the only answer that is ever refused is "Other" with no name.
         FieldLabel(L.t("listing.edit.field.resort"))
-        resortPicker
-        if resort == .other {
+        if areaIsOther {
+            // A typed area has no resort catalog: just an optional name, sent
+            // as `resort_name` (never `resort_id`).
+            WizardTextField(L.t("listing.wizard.resortOtherAreaPlaceholder"), text: $resortName)
+                .textInputAutocapitalization(.words)
+            if ResortChoice.normalizeName(resortName) != nil, let problem = ResortChoice.check(resortName) {
+                Text(ResortChoice.message(problem))
+                    .font(.footnote)
+                    .foregroundStyle(Color.qkBurgundy)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            resortPicker
+        }
+        if !areaIsOther && resort == .other {
             WizardTextField(L.t("listing.wizard.resortOtherPlaceholder"), text: $resortName)
                 .textInputAutocapitalization(.words)
             // Said under the box the offending text is in — but not while it is
@@ -1182,7 +1263,7 @@ private struct LocationStep: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        Text(resort == .other
+        Text(resort == .other || areaIsOther
              ? L.t("listing.wizard.resortOtherHint")
              : L.t("listing.wizard.resortHint"))
             .font(.footnote)
@@ -1294,12 +1375,19 @@ private struct LocationStep: View {
     private var regionPicker: some View {
         let columns = [GridItem(.adaptive(minimum: 110), spacing: 10, alignment: .leading)]
         return LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
-            ForEach(regions, id: \.self) { name in
-                let isOn = region == name
+            ForEach(regions + [Self.otherChipID], id: \.self) { name in
+                let isOtherChip = name == Self.otherChipID
+                let isOn = isOtherChip ? areaIsOther : (!areaIsOther && region == name)
                 Button {
-                    region = name
+                    if isOtherChip {
+                        areaIsOther = true
+                        region = nil
+                    } else {
+                        areaIsOther = false
+                        region = name
+                    }
                 } label: {
-                    Text(DestinationRules.displayName(
+                    Text(isOtherChip ? L.t("listing.area.other") : DestinationRules.displayName(
                         english: name,
                         arabic: DestinationRules.arabicName(forRegion: name),
                         isArabic: loc.lang == .ar
@@ -1319,11 +1407,14 @@ private struct LocationStep: View {
                         )
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(name)
+                .accessibilityLabel(isOtherChip ? L.t("listing.area.other") : name)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
     }
+
+    /// The id of the trailing "Other" chip — not a region name, and never sent.
+    private static let otherChipID = "\u{0}other"
 
     /// The resort dropdown: "not in one", the catalog for this area, and the
     /// free-text escape hatch. Same three-part shape as the web `<select>`.
@@ -1459,6 +1550,9 @@ private struct DetailsStep: View {
     @Binding var priceText: String
     @Binding var selectedAmenities: Set<String>
     @Binding var cancellationPolicy: CancellationPolicy
+    /// Check-in / check-out times, "HH:MM". Required; pre-filled 14:00 / 12:00.
+    @Binding var checkInTime: String
+    @Binding var checkOutTime: String
     @Binding var weeklyDiscount: Int
     @Binding var monthlyDiscount: Int
     @Binding var weekendPrice: String
@@ -1557,6 +1651,9 @@ private struct DetailsStep: View {
 
         FieldLabel(L.t("cancel.choosePolicy"))
         CancellationPolicyPicker(selection: $cancellationPolicy)
+
+        FieldLabel(L.t("checkTimes.title"), required: true)
+        CheckTimesPicker(checkInTime: $checkInTime, checkOutTime: $checkOutTime)
 
         FieldLabel(L.t("growth.lengthOfStayDiscounts"))
         Text(L.t("growth.discountsIntro"))
@@ -1870,6 +1967,8 @@ private struct ReviewStep: View {
     let photoCount: Int
     let amenities: [String]
     let cancellationPolicy: CancellationPolicy
+    let checkInTime: String
+    let checkOutTime: String
     let weeklyDiscount: Int
     let monthlyDiscount: Int
     let hasOwnershipDoc: Bool
@@ -1941,6 +2040,14 @@ private struct ReviewStep: View {
                        value: amenities.isEmpty ? L.t("listing.edit.none") : amenities.map(Amenities.label(for:)).joined(separator: ", "))
             Divider()
             SummaryRow(label: L.t("cancel.policyLabel"), value: cancellationPolicy.name)
+            Divider()
+            SummaryRow(label: L.t("checkTimes.checkIn"),
+                       value: CheckTimes.display(checkInTime, fallback: CheckTimes.defaultCheckIn,
+                                                 localeIdentifier: LocalizationManager.shared.lang.localeIdentifier))
+            Divider()
+            SummaryRow(label: L.t("checkTimes.checkOut"),
+                       value: CheckTimes.display(checkOutTime, fallback: CheckTimes.defaultCheckOut,
+                                                 localeIdentifier: LocalizationManager.shared.lang.localeIdentifier))
             Divider()
             SummaryRow(label: L.t("growth.lengthOfStayDiscounts"), value: discountSummary)
             Divider()
@@ -2076,6 +2183,39 @@ struct GuestPriceHint: View {
 }
 
 /// A small uppercase-ish field label, with an optional required asterisk.
+/// Two hour-and-minute pickers for a listing's check-in / check-out times,
+/// bound to "HH:MM" strings (see `CheckTimes`).
+struct CheckTimesPicker: View {
+    @Binding var checkInTime: String
+    @Binding var checkOutTime: String
+    @EnvironmentObject private var loc: LocalizationManager
+
+    var body: some View {
+        VStack(spacing: 10) {
+            row(label: loc.t("checkTimes.checkIn"), value: $checkInTime, fallback: CheckTimes.defaultCheckIn)
+            row(label: loc.t("checkTimes.checkOut"), value: $checkOutTime, fallback: CheckTimes.defaultCheckOut)
+        }
+    }
+
+    private func row(label: String, value: Binding<String>, fallback: String) -> some View {
+        DatePicker(
+            label,
+            selection: Binding(
+                get: { CheckTimes.date(value.wrappedValue, fallback: fallback) },
+                set: { value.wrappedValue = CheckTimes.value(from: $0) }
+            ),
+            displayedComponents: .hourAndMinute
+        )
+        .font(.subheadline)
+        .foregroundStyle(Color.qkInk)
+        .environment(\.locale, Locale(identifier: loc.lang.localeIdentifier))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Color.qkCream)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
 private struct FieldLabel: View {
     let text: String
     let required: Bool
@@ -2275,6 +2415,18 @@ struct EditListingView: View {
     @State private var resortName: String
     @State private var resorts: [ResortOption] = []
     @State private var isLoadingResorts = false
+    /// "Other" area — seeded on when the stored region isn't one of the curated
+    /// chips, with the stored text prefilled. See AreaChoice.
+    @State private var areaIsOther: Bool
+    @State private var areaName: String
+    /// The `region` value the editor sends: the chip, or the typed area.
+    private var effectiveRegion: String? {
+        AreaChoice.regionValue(chip: draft.region, isOther: areaIsOther, typedName: areaName)
+    }
+    /// The resort answer as sent — a typed area has no catalog, only free text.
+    private var effectiveResort: ResortChoice.Selection {
+        ListingFormOptions.effectiveResort(resort, typedName: resortName, areaIsOther: areaIsOther)
+    }
     /// What the listing arrived with — the baseline the save diffs against, so
     /// an edit to the price never rewrites a resort the host chose on the web.
     private let seededResort: ResortChoice.Selection
@@ -2326,6 +2478,12 @@ struct EditListingView: View {
         if seeded.propertyType.trimmingCharacters(in: .whitespaces).isEmpty {
             seeded.propertyType = ListingFormOptions.defaultPropertyType
         }
+        // A region that isn't one of the curated chips is a typed area: open on
+        // "Other" with the text in the box, rather than on no area at all.
+        let area = AreaChoice.seed(stored: seeded.region, curated: ListingFormOptions.regions)
+        seeded.region = area.region
+        _areaIsOther = State(initialValue: area.isOther)
+        _areaName = State(initialValue: area.typed)
         _draft = State(initialValue: seeded)
 
         // The listing points at a catalog row, carries free text, or neither.
@@ -2397,13 +2555,16 @@ struct EditListingView: View {
         }
         return nil
     }
-    /// The region has to be one the backend accepts — a listing carrying an
-    /// older/unknown area has to be re-picked rather than 400 on save.
+    /// The area is a curated chip, or "Other" with a name the API will accept.
     private var step2Blocker: String? {
-        let region = draft.region?.trimmingCharacters(in: .whitespaces) ?? ""
-        let known = ListingFormOptions.regions.contains { $0.caseInsensitiveCompare(region) == .orderedSame }
-        if !known { return loc.t("listing.blocked.region") }
-        if let resortProblem = ResortChoice.blocker(resort, typedName: resortName) {
+        if areaIsOther {
+            if let problem = AreaChoice.check(areaName) { return AreaChoice.message(problem) }
+        } else {
+            let region = draft.region?.trimmingCharacters(in: .whitespaces) ?? ""
+            let known = ListingFormOptions.regions.contains { $0.caseInsensitiveCompare(region) == .orderedSame }
+            if !known { return loc.t("listing.blocked.region") }
+        }
+        if let resortProblem = ResortChoice.blocker(effectiveResort, typedName: resortName) {
             return resortProblem
         }
         if letterCount(draft.location) < AddListingView.minLocationLetters {
@@ -2482,6 +2643,8 @@ struct EditListingView: View {
                         stepCard { LocationStep(
                             region: $draft.region,
                             regions: ListingFormOptions.regions,
+                            areaIsOther: $areaIsOther,
+                            areaName: $areaName,
                             resort: $resort,
                             resortName: $resortName,
                             resorts: resorts,
@@ -2508,6 +2671,8 @@ struct EditListingView: View {
                             priceText: $priceText,
                             selectedAmenities: $selectedAmenities,
                             cancellationPolicy: $draft.cancellationPolicy,
+                            checkInTime: $draft.checkInTime,
+                            checkOutTime: $draft.checkOutTime,
                             weeklyDiscount: $draft.weeklyDiscount,
                             monthlyDiscount: $draft.monthlyDiscount,
                             weekendPrice: $weekendPriceText,
@@ -2522,7 +2687,7 @@ struct EditListingView: View {
                         .tag(3)
 
                         stepCard { EditReviewStep(
-                            region: draft.region,
+                            region: effectiveRegion,
                             resort: resortSummary,
                             title: draft.title,
                             propertyType: draft.propertyType,
@@ -2537,6 +2702,8 @@ struct EditListingView: View {
                             photoCount: photos.count,
                             amenities: orderedAmenities,
                             cancellationPolicy: draft.cancellationPolicy,
+                            checkInTime: draft.checkInTime,
+                            checkOutTime: draft.checkOutTime,
                             weeklyDiscount: draft.weeklyDiscount,
                             monthlyDiscount: draft.monthlyDiscount,
                             hasNewOwnershipDoc: !draft.ownershipDoc.isEmpty,
@@ -2817,10 +2984,12 @@ struct EditListingView: View {
         draft.amenities = orderedAmenities
         draft.lat = coordinate?.latitude
         draft.lng = coordinate?.longitude
+        // The chip, or the typed area — both travel as `region`.
+        draft.region = effectiveRegion
 
         // The resort columns are only written when the host actually changed the
         // answer — see `ListingEdit.resortEdited`.
-        let resortPayload = ResortChoice.payload(resort, typedName: resortName)
+        let resortPayload = ResortChoice.payload(effectiveResort, typedName: resortName)
         draft.resortId = resortPayload.resortId
         draft.resortName = resortPayload.resortName
         draft.resortEdited = resortChanged
@@ -2840,6 +3009,7 @@ struct EditListingView: View {
     /// Whether the resort answer differs from what the listing arrived with. A
     /// host who never opened the picker leaves both columns untouched.
     private var resortChanged: Bool {
+        let resort = effectiveResort
         if resort != seededResort { return true }
         guard resort == .other else { return false }
         return ResortChoice.normalizeName(resortName) != ResortChoice.normalizeName(seededResortName)
@@ -2850,7 +3020,8 @@ struct EditListingView: View {
     /// have deactivated it since, and the picker must still be able to name what
     /// the listing says today rather than showing a blank field.
     private func loadResorts() async {
-        let region = draft.region?.trimmingCharacters(in: .whitespaces) ?? ""
+        // A typed ("Other") area has no catalog — never fetch one for it.
+        let region = areaIsOther ? "" : (draft.region?.trimmingCharacters(in: .whitespaces) ?? "")
         isLoadingResorts = true
         defer { isLoadingResorts = false }
         var loaded = region.isEmpty ? [] : await SupabaseService.shared.fetchResorts(region: region)
@@ -2869,7 +3040,7 @@ struct EditListingView: View {
     /// What the review step shows for the resort — the catalog name, the typed
     /// text, or nothing when the place isn't in one.
     private var resortSummary: String? {
-        switch resort {
+        switch effectiveResort {
         case .none:
             return nil
         case .other:
@@ -2951,6 +3122,8 @@ private struct EditReviewStep: View {
     let photoCount: Int
     let amenities: [String]
     let cancellationPolicy: CancellationPolicy
+    let checkInTime: String
+    let checkOutTime: String
     let weeklyDiscount: Int
     let monthlyDiscount: Int
     let hasNewOwnershipDoc: Bool
@@ -3041,6 +3214,14 @@ private struct EditReviewStep: View {
                                                 : amenities.map(Amenities.label(for:)).joined(separator: ", "))
             Divider()
             SummaryRow(label: loc.t("cancel.policyLabel"), value: cancellationPolicy.name)
+            Divider()
+            SummaryRow(label: loc.t("checkTimes.checkIn"),
+                       value: CheckTimes.display(checkInTime, fallback: CheckTimes.defaultCheckIn,
+                                                 localeIdentifier: loc.lang.localeIdentifier))
+            Divider()
+            SummaryRow(label: loc.t("checkTimes.checkOut"),
+                       value: CheckTimes.display(checkOutTime, fallback: CheckTimes.defaultCheckOut,
+                                                 localeIdentifier: loc.lang.localeIdentifier))
             Divider()
             SummaryRow(label: loc.t("growth.lengthOfStayDiscounts"), value: discountSummary)
             Divider()

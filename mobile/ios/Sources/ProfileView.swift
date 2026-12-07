@@ -1061,6 +1061,14 @@ private struct HostApplicationSheet: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Color.qkMuted)
             Spacer(minLength: 8)
+            // The phone's country, from its dialing code ("🇪🇬 Egypt").
+            if field == .phone,
+               let country = PhoneCountryRules.countryLabel(forPhone: profile.value(for: field), localeIdentifier: loc.lang.localeIdentifier) {
+                Text(verbatim: country)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Color.qkMuted)
+                    .lineLimit(1)
+            }
             Text(profile.value(for: field) ?? "")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Color.qkInk)

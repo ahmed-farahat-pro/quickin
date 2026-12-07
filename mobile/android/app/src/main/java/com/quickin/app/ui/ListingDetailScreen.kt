@@ -440,6 +440,9 @@ fun ListingDetailScreen(
                     // "Cancellation policy" row — name + one-line explanation (every viewer sees it).
                     CancellationPolicySection(policy = effectivePolicy)
 
+                    // "Check-in & check-out" — the host-set times in the reader's locale.
+                    CheckTimesSection(checkIn = listing.checkInTime, checkOut = listing.checkOutTime)
+
                     if (reserveNotice != null && !isOwnHost) reserveNotice()
 
                     ReservePanel(
@@ -1666,6 +1669,40 @@ private fun CancellationPolicySection(policy: String) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(stringResource(p.labelRes), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text(stringResource(p.descRes), color = Ink.copy(alpha = 0.7f), fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+/** "Check-in & check-out" — the listing's host-set times, formatted for the app locale. */
+@Composable
+private fun CheckTimesSection(checkIn: String, checkOut: String) {
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        SectionHeader(stringResource(R.string.check_times_title))
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = Tan.copy(alpha = 0.5f),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(stringResource(R.string.check_times_check_in), color = Ink.copy(alpha = 0.7f), fontSize = 13.sp)
+                    Text(
+                        com.quickin.app.CheckTimes.display(checkIn, com.quickin.app.CheckTimes.DEFAULT_CHECK_IN, locale),
+                        color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(stringResource(R.string.check_times_check_out), color = Ink.copy(alpha = 0.7f), fontSize = 13.sp)
+                    Text(
+                        com.quickin.app.CheckTimes.display(checkOut, com.quickin.app.CheckTimes.DEFAULT_CHECK_OUT, locale),
+                        color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }

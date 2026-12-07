@@ -89,4 +89,33 @@ class PhoneCountryRulesTest {
         assertEquals("EG", real.first().country.iso)
         assertEquals("SA", r.search(real, "saudi").first().country.iso)
     }
+
+    @Test
+    fun `countryForPhone reads the country of a number we show`() {
+        val cases = listOf(
+            "01012345678" to "EG", "0223456789" to "EG", "010 1234 5678" to "EG",
+            "+201012345678" to "EG", "00201012345678" to "EG", "+20 100 123 4567" to "EG",
+            "+966501234567" to "SA", "+971501234567" to "AE", "+447911123456" to "GB",
+            "+212612345678" to "MA", "+35312345678" to "IE",
+            "+12125551234" to "US", "+14165551234" to "US", "+12685551234" to "AG", "+79161234567" to "RU",
+            "٠١٠١٢٣٤٥٦٧٨" to "EG", "+٩٦٦٥٠١٢٣٤٥٦٧" to "SA",
+        )
+        for ((v, want) in cases) assertEquals(v, want, r.countryForPhone(v)?.iso)
+    }
+
+    @Test
+    fun `countryForPhone is null when the number cannot say - including a masked one`() {
+        for (v in listOf(null, "", "   ", "+", "+20", "1012345678", "asdf", "+999123456789",
+                "+••••••••5678", "•••••••5678", "0••••••5678")) {
+            assertEquals(v.toString(), null, r.countryForPhone(v))
+        }
+    }
+
+    @Test
+    fun `countryLabel is the flag and the localized name`() {
+        assertEquals("🇪🇬 Egypt", r.countryLabel("01012345678", Locale.ENGLISH))
+        assertEquals("🇫🇷 France", r.countryLabel("+33612345678", Locale.FRENCH))
+        assertEquals("🇪🇬 مصر", r.countryLabel("01012345678", Locale("ar")))
+        assertEquals(null, r.countryLabel("garbage", Locale.ENGLISH))
+    }
 }

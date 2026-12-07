@@ -27,11 +27,13 @@ check(DestinationRules.symbol(forIcon: "waves") == "water.waves", "waves → wat
 check(DestinationRules.symbol(forIcon: "pyramid") == "triangle", "pyramid → triangle")
 check(DestinationRules.symbol(forIcon: "mountain") == "mountain.2", "mountain → mountain.2")
 check(DestinationRules.symbol(forIcon: " Shell ") == "fossil.shell", "keys are trimmed + case-insensitive")
-check(DestinationRules.symbol(forIcon: "volcano") == "mappin", "unknown key → mappin")
-check(DestinationRules.symbol(forIcon: nil) == "mappin", "missing key → mappin")
+check(DestinationRules.symbol(forIcon: "volcano") == "mappin.and.ellipse", "unknown key → pin")
+check(DestinationRules.symbol(forIcon: nil) == "mappin.and.ellipse", "missing key → pin")
+check(DestinationRules.symbol(forIcon: "map-pin") == "mappin.and.ellipse", "typed area map-pin → pin")
+check(DestinationRules.symbol(forIcon: "compass") == "safari", "catch-all Other compass → safari")
 let keys = ["waves", "sunrise", "wind", "landmark", "building", "pyramid", "anchor",
             "umbrella", "fish", "sailboat", "shell", "mountain"]
-check(keys.allSatisfy { DestinationRules.symbol(forIcon: $0) != "mappin" }, "all 12 backend keys are mapped")
+check(keys.allSatisfy { DestinationRules.symbol(forIcon: $0) != DestinationRules.fallbackSymbol }, "all 12 backend keys are mapped")
 
 print("\nDisplay names follow the app language")
 check(DestinationRules.displayName(english: "Dahab", arabic: "دهب", isArabic: true) == "دهب", "Arabic → name_ar")
@@ -81,6 +83,21 @@ check(otherChip?.slug == "other" && otherChip?.count == 3, "Other decodes as the
 check(DestinationRules.displayName(english: otherChip?.name ?? "", arabic: otherChip?.nameAr, isArabic: true) == "أخرى", "Other shows its Arabic name")
 var otherSel = DestinationSelection(region: "North Coast")
 check(otherSel.selectArea("other") && otherSel.area == "other", "picking Other sends area=other")
+
+print("\nTyped areas and the catch-all Other after the 12 curated regions")
+let customJson = """
+[{"name":"Dahab","slug":"dahab","icon":"mountain","count":1,"sub_areas":[]},
+ {"name":"Siwa","slug":"siwa","name_ar":"Siwa","icon":"map-pin","count":2,"sub_areas":[],"custom":true},
+ {"name":"Other","slug":"other","name_ar":"أخرى","icon":"compass","count":1,"sub_areas":[],"custom":true}]
+"""
+let customTree = try! JSONDecoder().decode([Destination].self, from: Data(customJson.utf8))
+check(customTree.count == 3, "extra regions decode beside curated ones")
+check(!customTree[0].custom && customTree[1].custom && customTree[2].custom, "custom flag decoded, defaults to false")
+check(customTree[1].name == "Siwa" && customTree[1].subAreas.isEmpty, "typed area has no sub-areas")
+check(DestinationRules.displayName(english: customTree[1].name, arabic: customTree[1].nameAr, isArabic: true) == "Siwa", "typed area shows its typed name in Arabic too")
+check(DestinationRules.symbol(forIcon: customTree[2].icon) == "safari", "Other gets the compass symbol")
+var customSel = DestinationSelection()
+check(customSel.selectRegion("Siwa") && customSel.region == "Siwa", "a typed area filters as region=<name>")
 
 print("\nFallback from flat /regions facets")
 let fb = DestinationRules.fallback(fromFacets: [(region: "Ain Sokhna", count: 4), (region: "Atlantis", count: 1)])

@@ -158,3 +158,15 @@ swiftc -o "$OUT/phone-country-rules" \
   Sources/PhoneCountryRules.swift \
   Sources/PhoneRules.swift
 "$OUT/phone-country-rules"
+
+echo "\nCheckTimes — a listing's check-in / check-out times: validation, defaults, display\n"
+swiftc -o "$OUT/check-times" \
+  Tests/CheckTimesTests/main.swift \
+  Sources/CheckTimes.swift
+"$OUT/check-times"
+
+echo "\nAreaChoice — the typed \"Other\" area on Add / Edit Listing: cleaning, problems, editor seed\n"
+swiftc -o "$OUT/area-choice" \
+  Tests/AreaChoiceTests/main.swift \
+  Sources/AreaChoice.swift
+"$OUT/area-choice"

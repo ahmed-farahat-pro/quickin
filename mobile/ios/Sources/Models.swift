@@ -128,6 +128,11 @@ struct Listing: Codable, Identifiable, Hashable {
     /// from the `cancellation_policy` column. Defaults to "moderate" when the
     /// backend omits it. Surfaced as a "Cancellation policy" row on detail.
     let cancellationPolicy: String
+    /// Host-set arrival / departure times, 24-hour "HH:MM", from
+    /// `check_in_time` / `check_out_time`. Default 14:00 / 12:00 when the
+    /// backend omits them. Display through `CheckTimes.display`.
+    let checkInTime: String
+    let checkOutTime: String
     /// Whether the listing's host has a verified identity, from the
     /// `host_verified` column. Defaults to `false` when the backend omits it.
     /// Drives the "Verified host" trust badge on the detail screen.
@@ -217,6 +222,8 @@ struct Listing: Codable, Identifiable, Hashable {
         case hostId = "host_id"
         case hostName = "host_name"
         case cancellationPolicy = "cancellation_policy"
+        case checkInTime = "check_in_time"
+        case checkOutTime = "check_out_time"
         case hostVerified = "host_verified"
         case approvalStatus = "approval_status"
         case weeklyDiscount = "weekly_discount"
@@ -264,6 +271,8 @@ struct Listing: Codable, Identifiable, Hashable {
         reviewCount = try c.decodeIfPresent(Int.self, forKey: .reviewCount) ?? 0
         cancellationPolicy = (try c.decodeIfPresent(String.self, forKey: .cancellationPolicy))
             .flatMap { $0.isEmpty ? nil : $0 } ?? "moderate"
+        checkInTime = CheckTimes.normalize(try c.decodeIfPresent(String.self, forKey: .checkInTime)) ?? CheckTimes.defaultCheckIn
+        checkOutTime = CheckTimes.normalize(try c.decodeIfPresent(String.self, forKey: .checkOutTime)) ?? CheckTimes.defaultCheckOut
         hostVerified = try c.decodeIfPresent(Bool.self, forKey: .hostVerified) ?? false
         approvalStatus = (try c.decodeIfPresent(String.self, forKey: .approvalStatus))
             .flatMap { $0.isEmpty ? nil : $0 } ?? "approved"
@@ -828,10 +837,17 @@ struct ReservationDetail: Codable, Identifiable, Hashable {
     /// once the stay is confirmed/completed AND paid; clients render it when
     /// present and never decide visibility themselves. Older backends omit it.
     let hostPhone: String?
+    /// The listing's check-in / check-out times ("HH:MM"), from `check_in_time` /
+    /// `check_out_time`. `nil` on older backends — shown with the 14:00 / 12:00
+    /// defaults then. Display through `CheckTimes.display`.
+    var checkInTime: String? = nil
+    var checkOutTime: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, title, location, region, guests, status
         case hostPhone = "host_phone"
+        case checkInTime = "check_in_time"
+        case checkOutTime = "check_out_time"
         case reservationCode = "reservation_code"
         case checkIn = "check_in"
         case checkOut = "check_out"

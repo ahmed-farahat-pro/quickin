@@ -91,14 +91,23 @@ class ListingDraft {
     val cancellationPolicy: MutableState<String> =
         mutableStateOf(CancellationPolicy.Moderate.apiValue)
 
+    /** Check-in / check-out times, 24-hour "HH:MM". Pre-filled with the 14:00 / 12:00 defaults. */
+    val checkInTime: MutableState<String> = mutableStateOf(com.quickin.app.CheckTimes.DEFAULT_CHECK_IN)
+    val checkOutTime: MutableState<String> = mutableStateOf(com.quickin.app.CheckTimes.DEFAULT_CHECK_OUT)
+
     /** Ownership/proof document as an image or `application/pdf` data URL, or null until one is
      *  picked — [com.quickin.app.OwnershipDocLoader] decides which and enforces the size cap.
      *  (Written without the mime wildcard on purpose — Kotlin block comments nest, so a literal
      *  slash-star inside a KDoc opens a comment that never closes.) */
     val ownershipDoc: MutableState<String?> = mutableStateOf(null)
 
-    /** Curated browse area, null until the host picks one (required on step 2). */
+    /** The area chip: a curated browse area, [com.quickin.app.AreaChoice.OTHER], or null until
+     *  the host picks one (required on step 2). */
     val region: MutableState<String?> = mutableStateOf(null)
+
+    /** The area the host typed after picking "Other" ("Siwa"). Kept even when they tap a curated
+     *  chip, so switching back to "Other" doesn't erase it; only sent while "Other" is picked. */
+    val customArea: MutableState<String> = mutableStateOf("")
 
     /** The resort / compound (step 2): a catalog id, a name the host typed, or neither. Optional —
      *  [ResortChoice.Selection.NONE] ("not in a compound") is a complete answer. */
@@ -128,8 +137,11 @@ class ListingDraft {
             photos.isEmpty() &&
             selectedAmenities.isEmpty() &&
             cancellationPolicy.value == CancellationPolicy.Moderate.apiValue &&
+            checkInTime.value == com.quickin.app.CheckTimes.DEFAULT_CHECK_IN &&
+            checkOutTime.value == com.quickin.app.CheckTimes.DEFAULT_CHECK_OUT &&
             ownershipDoc.value == null &&
             region.value == null &&
+            customArea.value.isEmpty() &&
             resort.value == ResortChoice.Selection.NONE &&
             pickedLatLng.value == null
 
@@ -155,8 +167,11 @@ class ListingDraft {
         photos.clear()
         selectedAmenities.clear()
         cancellationPolicy.value = CancellationPolicy.Moderate.apiValue
+        checkInTime.value = com.quickin.app.CheckTimes.DEFAULT_CHECK_IN
+        checkOutTime.value = com.quickin.app.CheckTimes.DEFAULT_CHECK_OUT
         ownershipDoc.value = null
         region.value = null
+        customArea.value = ""
         resort.value = ResortChoice.Selection.NONE
         pickedLatLng.value = null
     }

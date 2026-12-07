@@ -116,7 +116,7 @@ targets:
         # and the 2026-11-13 upload failed with 90478/90186/90062 after a full
         # archive. The guard is now an allowlist of OPEN states (see
         # OPEN_APP_STORE_STATES in the Fastfile), so an unknown state fails CLOSED.
-        MARKETING_VERSION: "2.1.0"
+        MARKETING_VERSION: "2.3.0"
         # Build number must be unique across every train, forever — a number is
         # burned even by an upload that later goes INVALID. fastlane's beta lane
         # overrides this at build time with (highest number it can find) + 1, and

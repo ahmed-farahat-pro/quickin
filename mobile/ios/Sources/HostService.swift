@@ -43,7 +43,7 @@ struct HostService {
 
     /// Photos a single listing may carry. Enforced by the add-listing wizard and
     /// the host editor alike, and matched by the backend's `MAX_LISTING_PHOTOS`.
-    static let maxListingPhotos = 10
+    static let maxListingPhotos = 15
 
     // MARK: - Create listing (host only)
 
@@ -80,6 +80,10 @@ struct HostService {
         /// The host-chosen cancellation policy. Sent as `cancellation_policy`;
         /// defaults to `.moderate`.
         var cancellationPolicy: CancellationPolicy = .moderate
+        /// Check-in / check-out times, 24-hour "HH:MM". Sent as `check_in_time`
+        /// / `check_out_time`; pre-filled with the 14:00 / 12:00 defaults.
+        var checkInTime: String = CheckTimes.defaultCheckIn
+        var checkOutTime: String = CheckTimes.defaultCheckOut
         /// Length-of-stay weekly discount (% off ≥7-night stays). Sent as
         /// `weekly_discount`; `0` means no discount.
         var weeklyDiscount: Int = 0
@@ -152,6 +156,8 @@ struct HostService {
         body["amenities"] = listing.amenities
         // Host-set cancellation policy (backend `cancellation_policy` column).
         body["cancellation_policy"] = listing.cancellationPolicy.rawValue
+        body["check_in_time"] = CheckTimes.normalize(listing.checkInTime) ?? CheckTimes.defaultCheckIn
+        body["check_out_time"] = CheckTimes.normalize(listing.checkOutTime) ?? CheckTimes.defaultCheckOut
         // Length-of-stay discounts (backend `weekly_discount` / `monthly_discount`
         // columns). Always sent (0 = no discount) so the backend records them.
         body["weekly_discount"] = max(0, min(listing.weeklyDiscount, 100))
@@ -326,6 +332,9 @@ struct HostService {
         var propertyType: String
         var amenities: [String] = []
         var cancellationPolicy: CancellationPolicy = .moderate
+        /// Check-in / check-out times ("HH:MM"), seeded from the listing.
+        var checkInTime: String = CheckTimes.defaultCheckIn
+        var checkOutTime: String = CheckTimes.defaultCheckOut
         var weeklyDiscount: Int = 0
         var monthlyDiscount: Int = 0
         var weekendPrice: Double? = nil
@@ -367,6 +376,8 @@ struct HostService {
             propertyType = listing.propertyType ?? ""
             amenities = listing.amenities
             cancellationPolicy = listing.policy
+            checkInTime = listing.checkInTime
+            checkOutTime = listing.checkOutTime
             weeklyDiscount = listing.weeklyDiscount
             monthlyDiscount = listing.monthlyDiscount
             weekendPrice = listing.weekendPrice
@@ -400,6 +411,8 @@ struct HostService {
             "property_type": edit.propertyType,
             "amenities": edit.amenities,
             "cancellation_policy": edit.cancellationPolicy.rawValue,
+            "check_in_time": CheckTimes.normalize(edit.checkInTime) ?? CheckTimes.defaultCheckIn,
+            "check_out_time": CheckTimes.normalize(edit.checkOutTime) ?? CheckTimes.defaultCheckOut,
             "weekly_discount": max(0, min(edit.weeklyDiscount, 100)),
             "monthly_discount": max(0, min(edit.monthlyDiscount, 100)),
         ]

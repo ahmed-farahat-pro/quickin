@@ -118,6 +118,40 @@ object PhoneCountryRules {
         return "+${c.dial} $d"
     }
 
+    private val SHOWN_PHONE_SHAPE = Regex("^[\\d\\s().+-]+$")
+
+    /**
+     * The country a phone number we SHOW belongs to — the flag and name beside the guest's number
+     * on a host's booking, the host's number on a paid stay and the profile on the host
+     * application. Twin of the web's `countryForPhone` (phone-country-core.ts); same answers:
+     * - `+…` / `00…` → the longest dialing code; a shared code reads as its primary country
+     *   (`+1` → US unless a Caribbean area code, `+44` → UK).
+     * - `0…` → Egypt: the backend stores only Egyptian numbers in local form.
+     * - anything else — bare digits, a masked `••••5678`, garbage → null, and the number is shown
+     *   alone (a wrong flag is worse than none).
+     */
+    fun countryForPhone(value: String?): DialCountry? {
+        val raw = PhoneRules.toAsciiDigits(value.orEmpty().trim())
+        // Every character must be a digit or a separator: a masked number has lost its code.
+        if (raw.isEmpty() || !SHOWN_PHONE_SHAPE.matches(raw)) return null
+        val all = digits(raw)
+        if (raw.startsWith("+") || raw.startsWith("00")) {
+            val intl = if (raw.startsWith("00")) all.drop(2) else all
+            if (intl.length < 4) return null // a code alone is not a number
+            return matchDialPrefix(intl)?.first
+        }
+        if (all.length >= 2 && all[0] == '0' && all[1] != '0') return country(DEFAULT_ISO)
+        return null
+    }
+
+    /** "🇪🇬 Egypt" — the flag and the country's name in [locale], or null when unknown. */
+    fun countryLabel(value: String?, locale: Locale): String? {
+        val c = countryForPhone(value) ?: return null
+        val region = Locale("", c.iso)
+        val name = region.getDisplayCountry(locale).ifBlank { region.getDisplayCountry(Locale.ENGLISH) }.ifBlank { c.iso }
+        return "${flag(c.iso)} $name"
+    }
+
     /** Lower-case, accent-free, Arabic letter variants folded. */
     fun fold(s: String): String =
         Normalizer.normalize(s, Normalizer.Form.NFD)

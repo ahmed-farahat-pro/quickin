@@ -63,17 +63,22 @@ struct Destination: Codable, Identifiable, Hashable {
     let icon: String?
     let count: Int
     let subAreas: [DestinationSubArea]
+    /// True for an area a host TYPED (the "Other" answer on the listing form)
+    /// and for the catch-all "Other" entry; these follow the 12 curated regions
+    /// on the rail. Optional on the wire — older servers never send it.
+    let custom: Bool
 
     var id: String { slug }
 
     enum CodingKeys: String, CodingKey {
-        case name, slug, icon, count
+        case name, slug, icon, count, custom
         case nameAr = "name_ar"
         case subAreas = "sub_areas"
     }
 
     init(name: String, slug: String, nameAr: String? = nil, icon: String? = nil,
-         count: Int = 0, subAreas: [DestinationSubArea] = []) {
+         count: Int = 0, subAreas: [DestinationSubArea] = [], custom: Bool = false) {
+        self.custom = custom
         self.name = name
         self.slug = slug
         self.nameAr = nameAr
@@ -92,6 +97,7 @@ struct Destination: Codable, Identifiable, Hashable {
         count = try c.decodeIfPresent(Int.self, forKey: .count) ?? 0
         // A region with no compounds may omit the key or send null.
         subAreas = try c.decodeIfPresent([DestinationSubArea].self, forKey: .subAreas) ?? []
+        custom = (try? c.decodeIfPresent(Bool.self, forKey: .custom)) ?? false
     }
 }
 
@@ -100,8 +106,9 @@ struct Destination: Codable, Identifiable, Hashable {
 enum DestinationRules {
     /// The SF Symbol drawn for "All" at the head of the rail.
     static let allSymbol = "square.grid.2x2"
-    /// Drawn for an icon key this build doesn't know (a region added later).
-    static let fallbackSymbol = "mappin"
+    /// Drawn for an icon key this build doesn't know (a region added later, or
+    /// a host-typed area, which the server sends as "map-pin").
+    static let fallbackSymbol = "mappin.and.ellipse"
 
     /// Backend icon key → SF Symbol. Every symbol here exists on iOS 17, the
     /// deployment target (`fossil.shell` is the youngest, SF Symbols 5).
@@ -118,6 +125,9 @@ enum DestinationRules {
         "sailboat": "sailboat",
         "shell": "fossil.shell",
         "mountain": "mountain.2",
+        // Host-typed areas and the catch-all "Other" entry after the 12.
+        "map-pin": "mappin.and.ellipse",
+        "compass": "safari",
     ]
 
     static func symbol(forIcon key: String?) -> String {

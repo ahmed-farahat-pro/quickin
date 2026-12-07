@@ -162,6 +162,42 @@ enum PhoneCountryRules {
         return "+\(country.dial) \(nationalDigits)"
     }
 
+    /// The country a phone number we SHOW belongs to — the flag and name beside
+    /// the guest's number on a host's booking, the host's number on a paid stay
+    /// and the profile on the host application. Twin of the web's
+    /// `countryForPhone` (phone-country-core.ts); same cases, same answers:
+    /// - `+…` / `00…` → the longest dialing code; a shared code reads as its
+    ///   primary country (`+1` → US unless a Caribbean area code, `+44` → UK).
+    /// - `0…` → Egypt: the backend stores only Egyptian numbers in local form.
+    /// - anything else — bare digits, a masked `••••5678`, garbage → nil, and
+    ///   the number is shown alone (a wrong flag is worse than none).
+    static func countryForPhone(_ value: String?) -> DialCountry? {
+        let raw = (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return nil }
+        // Every character must be a digit or a separator: a masked number has
+        // lost its code, and its visible tail must not be read as one.
+        let allowed = CharacterSet(charactersIn: "0123456789٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹ ().+-")
+        guard raw.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return nil }
+        let all = digits(raw)
+        if raw.hasPrefix("+") || raw.hasPrefix("00") {
+            let intl = raw.hasPrefix("00") ? String(all.dropFirst(2)) : all
+            guard intl.count >= 4 else { return nil } // a code alone is not a number
+            return matchDialPrefix(intl)?.country
+        }
+        if all.count >= 2, all.hasPrefix("0"), all.dropFirst().first != "0" { return country(defaultISO) }
+        return nil
+    }
+
+    /// "🇪🇬 Egypt" — the flag and the country's name in `localeIdentifier`, or
+    /// nil when the number's country can't be read.
+    static func countryLabel(forPhone value: String?, localeIdentifier: String) -> String? {
+        guard let c = countryForPhone(value) else { return nil }
+        let name = Locale(identifier: localeIdentifier).localizedString(forRegionCode: c.iso)
+            ?? Locale(identifier: "en_US").localizedString(forRegionCode: c.iso)
+            ?? c.iso
+        return "\(flag(c.iso)) \(name)"
+    }
+
     /// Lower-case, accent-free, Arabic letter variants folded, so "cote" finds
     /// "Côte d'Ivoire" and "امارات" finds "الإمارات".
     static func fold(_ s: String) -> String {

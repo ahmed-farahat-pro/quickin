@@ -2134,7 +2134,7 @@ private fun ReviewGuestCard(
 /** The property types offered in Step 1 — the same order as iOS and the web, plus Guest House,
  *  which Android listings already carry. The backend accepts all of them. */
 internal val PROPERTY_TYPES = listOf(
-    "Apartment", "House", "Villa", "Cabin", "Studio", "Loft", "Chalet", "Cottage", "Guest House"
+    "Apartment", "House", "Villa", "Cabin", "Studio", "Loft", "Chalet", "Cottage", "Guest House", "Room"
 )
 
 /** Localized label for a canonical property type; the English value stays what's stored. */
@@ -2149,6 +2149,7 @@ internal fun propertyTypeLabel(type: String): String = when (type.trim().lowerca
     "loft" -> stringResource(com.quickin.app.R.string.property_type_loft)
     "cottage" -> stringResource(com.quickin.app.R.string.property_type_cottage)
     "guest house" -> stringResource(com.quickin.app.R.string.property_type_guest_house)
+    "room" -> stringResource(com.quickin.app.R.string.property_type_room)
     else -> type
 }
 
@@ -2519,6 +2520,9 @@ private fun AddListingTab(
                     capacityBlockerRes(maxGuests, bedrooms, beds, bathrooms, propertyType)!!,
                     *capacityBlockerArgs(maxGuests, bedrooms, beds, bathrooms, propertyType)
                 )
+            // A Room must say whether its bathroom is private or shared (ListingRoomPolicy).
+            com.quickin.app.ListingRoomPolicy.needsBathroom(propertyType, selectedAmenities) ->
+                stringResource(com.quickin.app.R.string.room_bathroom_required)
             // `isNotBlank()` was the old gate, which let "0" through to a 400 — and the sentence
             // shown here says "more than 0", so the check has to mean it. Same test the editor
             // and the API already run.
@@ -2563,7 +2567,11 @@ private fun AddListingTab(
                 when (current) {
                     0 -> StepBasics(
                         title = title, onTitle = { title = it },
-                        propertyType = propertyType, onPropertyType = { propertyType = it },
+                        propertyType = propertyType, onPropertyType = {
+                            propertyType = it
+                            // A room IS its one bedroom (ListingCapacityPolicy: room 1).
+                            if (com.quickin.app.ListingRoomPolicy.isRoom(it)) bedrooms = "1"
+                        },
                         description = description, onDescription = { description = it },
                         titleProblem = titleProblem,
                         aiWriter = aiWriter,
@@ -2625,6 +2633,10 @@ private fun AddListingTab(
                         onToggleAmenity = { amenity ->
                             if (selectedAmenities.contains(amenity)) selectedAmenities.remove(amenity)
                             else selectedAmenities.add(amenity)
+                        },
+                        onSetRoomBathroom = { choice ->
+                            val next = com.quickin.app.ListingRoomPolicy.with(choice, selectedAmenities.toList())
+                            selectedAmenities.clear(); selectedAmenities.addAll(next)
                         },
                         cancellationPolicy = cancellationPolicy,
                         onCancellationPolicy = { cancellationPolicy = it },
@@ -2690,7 +2702,7 @@ private fun AddListingTab(
                             onCreate(
                                 title, description, location, country, price,
                                 maxGuests, bedrooms, beds, bathrooms, propertyType, photos.toList(),
-                                selectedAmenities.toList(),
+                                com.quickin.app.ListingRoomPolicy.normalized(selectedAmenities.toList(), propertyType),
                                 pickedLatLng?.latitude, pickedLatLng?.longitude, chosenArea, resort,
                                 cancellationPolicy, ownershipDoc,
                                 weeklyDiscount, monthlyDiscount,
@@ -2854,6 +2866,34 @@ internal fun StepBasics(
         color = Muted,
         fontSize = 13.sp
     )
+}
+
+/** Private / shared bathroom for a Room listing (ListingRoomPolicy). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RoomBathroomPicker(
+    selected: com.quickin.app.ListingRoomPolicy.Bathroom?,
+    onSelect: (com.quickin.app.ListingRoomPolicy.Bathroom) -> Unit
+) {
+    RequiredLabel(stringResource(com.quickin.app.R.string.room_bathroom_label), required = true)
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        com.quickin.app.ListingRoomPolicy.Bathroom.entries.forEach { option ->
+            AmenityChip(
+                label = stringResource(
+                    if (option == com.quickin.app.ListingRoomPolicy.Bathroom.PRIVATE)
+                        com.quickin.app.R.string.room_bathroom_private
+                    else com.quickin.app.R.string.room_bathroom_shared
+                ),
+                selected = selected == option,
+                onClick = { onSelect(option) }
+            )
+        }
+    }
+    Text(stringResource(com.quickin.app.R.string.room_bathroom_hint), color = Muted, fontSize = 12.sp)
 }
 
 /** Property-type picker backed by [PROPERTY_TYPES]. */
@@ -3381,6 +3421,8 @@ internal fun StepDetails(
     photos: List<String>, encodingPhotos: Boolean,
     onAddPhotos: () -> Unit, onRemovePhoto: (Int) -> Unit,
     selectedAmenities: List<String>, onToggleAmenity: (String) -> Unit,
+    /** Sets a Room's private/shared bathroom tag (ListingRoomPolicy). Shown only for a Room. */
+    onSetRoomBathroom: (com.quickin.app.ListingRoomPolicy.Bathroom) -> Unit = {},
     cancellationPolicy: String, onCancellationPolicy: (String) -> Unit,
     checkInTime: String, onCheckInTime: (String) -> Unit,
     checkOutTime: String, onCheckOutTime: (String) -> Unit,
@@ -3522,6 +3564,14 @@ internal fun StepDetails(
         onMove = onMovePhoto,
         onSetCover = onSetCoverPhoto
     )
+
+    // A single room must say whether its bathroom is private or shared (ListingRoomPolicy).
+    if (com.quickin.app.ListingRoomPolicy.isRoom(propertyType)) {
+        RoomBathroomPicker(
+            selected = com.quickin.app.ListingRoomPolicy.bathroom(selectedAmenities),
+            onSelect = onSetRoomBathroom
+        )
+    }
 
     // Amenities multi-select — tap chips to toggle. Sent to the backend as `amenities`.
     Text(stringResource(com.quickin.app.R.string.wizard_amenities), fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))

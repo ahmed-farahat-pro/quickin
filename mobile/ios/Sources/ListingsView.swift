@@ -917,6 +917,14 @@ struct ListingCard: View {
                         .foregroundStyle(Color.qkMuted)
                         .lineLimit(1)
                 }
+                // "Private room · Shared bathroom" — a Room must never read as a
+                // whole place (ListingRoomPolicy).
+                if let roomLabel = roomTypeLabel(propertyType: listing.propertyType, amenities: listing.amenities) {
+                    Label(roomLabel, systemImage: "door.left.hand.open")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.qkBurgundy)
+                        .lineLimit(1)
+                }
 
                 // Spec chips: guests · beds + a gold-flavored region tag.
                 HStack(spacing: 6) {

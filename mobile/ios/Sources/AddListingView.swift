@@ -10,7 +10,7 @@ import PhotosUI
 enum ListingFormOptions {
     /// Property types the picker offers. The stored value stays English — only
     /// the label is ever localized — so it round-trips through the API.
-    static let propertyTypes = ["Apartment", "House", "Villa", "Cabin", "Studio", "Loft", "Chalet", "Cottage"]
+    static let propertyTypes = ["Apartment", "House", "Villa", "Cabin", "Studio", "Loft", "Chalet", "Cottage", "Room"]
 
     /// What a listing gets when nothing else is chosen — the same default the
     /// backend falls back to when `property_type` is omitted on create.
@@ -405,7 +405,13 @@ struct AddListingView: View {
     /// Selected amenities in the catalog's display order (stable for the body +
     /// the review summary), rather than `Set`'s undefined ordering.
     private var orderedAmenities: [String] {
-        Amenities.all.filter { selectedAmenities.contains($0) }
+        // The room's bathroom tag is not in the catalog, so it is carried over
+        // explicitly; `normalized` drops it again for any type but Room.
+        ListingRoomPolicy.normalized(
+            Amenities.all.filter { selectedAmenities.contains($0) }
+                + selectedAmenities.filter(ListingRoomPolicy.isBathroomTag).sorted(),
+            propertyType: propertyType
+        )
     }
 
     // MARK: - Per-step validation
@@ -541,6 +547,9 @@ struct AddListingView: View {
             propertyType: propertyType, t: { L.t($0) }
         ) {
             return capacityProblem
+        }
+        if ListingRoomPolicy.needsBathroom(propertyType: propertyType, amenities: selectedAmenities) {
+            return L.t("room.bathroom.required")
         }
         if price <= 0 { return L.t("listing.blocked.price") }
         if photos.isEmpty { return L.t("listing.blocked.photo") }
@@ -702,6 +711,10 @@ struct AddListingView: View {
             }
         }
         // Downscale + encode freshly-picked listing photos into data URLs.
+        // A room IS its one bedroom (ListingCapacityPolicy: room 1).
+        .onChange(of: propertyType) { _, type in
+            if ListingRoomPolicy.isRoom(type) { bedrooms = 1 }
+        }
         .onChange(of: photoItems) { _, items in
             guard !items.isEmpty else { return }
             Task { await processPickedPhotos(items) }
@@ -1646,6 +1659,12 @@ private struct DetailsStep: View {
             .padding(.bottom, -4)
         ListingPhotosField(photos: $photos, pickerItems: $photoItems, isEncoding: encodingPhotos)
 
+        // A single room must say whether its bathroom is private or shared.
+        if ListingRoomPolicy.isRoom(propertyType) {
+            FieldLabel(L.t("room.bathroom.label"), required: true)
+            RoomBathroomPicker(selected: $selectedAmenities)
+        }
+
         FieldLabel(L.t("listing.edit.field.amenities"))
         AmenitiesPicker(selected: $selectedAmenities)
 
@@ -1905,6 +1924,51 @@ struct ListingPhotosField: View {
 /// A wrapping grid of selectable amenity chips. Tapping a chip toggles it in the
 /// bound selection. Selected chips fill burgundy; unselected sit on the cream
 /// field background. Uses an adaptive `LazyVGrid` so chips wrap to fit the card.
+/// Private / shared bathroom for a Room listing (ListingRoomPolicy). The answer
+/// is one amenity tag in the same set the amenity chips edit.
+private struct RoomBathroomPicker: View {
+    @Binding var selected: Set<String>
+
+    var body: some View {
+        let current = ListingRoomPolicy.bathroom(in: selected)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                ForEach(ListingRoomPolicy.Bathroom.allCases, id: \.self) { option in
+                    let isOn = current == option
+                    Button {
+                        let next = ListingRoomPolicy.with(option, in: Array(selected))
+                        selected = Set(next)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: option == .private ? "bathtub" : "person.2")
+                            Text(L.t(option == .private ? "room.bathroom.private" : "room.bathroom.shared"))
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity)
+                        .foregroundStyle(isOn ? Color.qkBurgundy : Color.qkInk)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(isOn ? Color.qkBurgundy.opacity(0.08) : Color.white)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12)
+                                .stroke(isOn ? Color.qkBurgundy : Color.qkInk.opacity(0.15), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isOn ? [.isSelected] : [])
+                }
+            }
+            Text(L.t("room.bathroom.hint"))
+                .font(.footnote)
+                .foregroundStyle(Color.qkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 private struct AmenitiesPicker: View {
     @Binding var selected: Set<String>
 
@@ -2520,8 +2584,11 @@ struct EditListingView: View {
     /// doesn't know about (set on another surface) kept at the end rather than
     /// silently dropped by the edit.
     private var orderedAmenities: [String] {
-        Amenities.all.filter { selectedAmenities.contains($0) }
-            + selectedAmenities.subtracting(Amenities.all).sorted()
+        ListingRoomPolicy.normalized(
+            Amenities.all.filter { selectedAmenities.contains($0) }
+                + selectedAmenities.subtracting(Amenities.all).sorted(),
+            propertyType: draft.propertyType
+        )
     }
 
     // MARK: - Per-step validation (the wizard's rules + the two PATCH requires)
@@ -2587,6 +2654,9 @@ struct EditListingView: View {
             t: { loc.t($0) }
         ) {
             return capacityProblem
+        }
+        if ListingRoomPolicy.needsBathroom(propertyType: draft.propertyType, amenities: selectedAmenities) {
+            return loc.t("room.bathroom.required")
         }
         if price <= 0 { return loc.t("listing.blocked.price") }
         return nil
@@ -2739,6 +2809,10 @@ struct EditListingView: View {
         .onAppear { bindLocationCallback() }
         .task { commission = try? await HostService.shared.fetchCommission() }
         .task(id: draft.region) { await loadResorts() }
+        // A room IS its one bedroom (ListingCapacityPolicy: room 1).
+        .onChange(of: draft.propertyType) { _, type in
+            if ListingRoomPolicy.isRoom(type) { draft.bedrooms = 1 }
+        }
         .onChange(of: photoItems) { _, items in
             guard !items.isEmpty else { return }
             Task { await processPickedPhotos(items) }

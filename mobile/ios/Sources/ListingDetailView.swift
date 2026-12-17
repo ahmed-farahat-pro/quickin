@@ -42,6 +42,12 @@ struct ListingDetailView: View {
     // Reserve inputs
     @State private var checkIn = Calendar.current.startOfDay(for: Date())
     @State private var checkOut = Calendar.current.date(byAdding: .day, value: 3, to: Date()) ?? Date()
+    /// The guest has not chosen dates yet. `checkIn`/`checkOut` keep placeholder
+    /// values, but nothing shows them, no quote is fetched for them, and no
+    /// Reserve button appears until the guest picks a stay in the calendar.
+    @State private var hasPickedDates = false
+    /// The "Review your request" sheet, shown between Reserve and sending.
+    @State private var showingReview = false
     @State private var adults = 1
     @State private var children = 0
     @State private var infants = 0
@@ -108,6 +114,7 @@ struct ListingDetailView: View {
 
     /// "Aug 1 → Aug 4" label for the reserve dates row.
     private var dateRangeLabel: String {
+        guard hasPickedDates else { return loc.t("detail.addDates") }
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US")
         f.dateFormat = "MMM d"
@@ -205,17 +212,22 @@ struct ListingDetailView: View {
         .safeAreaInset(edge: .bottom) { bookingBar }
         .sheet(isPresented: $showingDatePicker) {
             DateRangePicker(
-                checkIn: Binding(get: { checkIn }, set: { if let v = $0 { checkIn = v } }),
-                checkOut: Binding(get: { checkOut }, set: { if let v = $0 { checkOut = v } }),
+                checkIn: Binding(get: { hasPickedDates ? checkIn : nil },
+                                 set: { if let v = $0 { checkIn = v } }),
+                checkOut: Binding(get: { hasPickedDates ? checkOut : nil },
+                                  set: { if let v = $0 { checkOut = v } }),
                 unavailableRanges: availability,
                 listingID: listing.id
             ) { ci, co in
-                if let ci { checkIn = ci }
+                // Cleared in the calendar → back to "no dates", Reserve hidden.
+                guard let ci else { hasPickedDates = false; return }
+                checkIn = ci
+                hasPickedDates = true
                 // Keep check-out strictly after check-in; default to +1 night when
                 // the user picked only a check-in (or an invalid same-day range).
-                if let co, co > (ci ?? checkIn) {
+                if let co, co > ci {
                     checkOut = co
-                } else if let ci {
+                } else {
                     checkOut = Calendar.current.date(byAdding: .day, value: 1, to: ci) ?? ci
                 }
             }
@@ -240,11 +252,16 @@ struct ListingDetailView: View {
         .onChange(of: auth.isAuthenticated) { _, isAuthed in
             if isAuthed { showingAuth = false }
         }
-        .onChange(of: checkIn) { _, _ in scheduleQuote() }
-        .onChange(of: checkOut) { _, _ in scheduleQuote() }
-        .task {
-            // Initial authoritative quote for the default date range.
-            await loadQuote()
+        // Quotes only for dates the guest actually chose.
+        .onChange(of: checkIn) { _, _ in if hasPickedDates { scheduleQuote() } }
+        .onChange(of: checkOut) { _, _ in if hasPickedDates { scheduleQuote() } }
+        .onChange(of: hasPickedDates) { _, picked in
+            if picked { scheduleQuote() } else { quote = nil }
+        }
+        .sheet(isPresented: $showingReview) {
+            reviewSheet
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
         .task {
             // Load real guest reviews for this listing (public endpoint).
@@ -372,17 +389,192 @@ struct ListingDetailView: View {
     /// Bookings now come back as `pending` (the host must confirm). Title +
     /// subtitle adapt so the guest knows the request is awaiting approval.
     private var confirmationTitle: String {
-        loc.t((confirmation?.bookingStatus == .pending) ? "detail.requestSent" : "detail.reservationConfirmed")
+        loc.t((confirmation?.bookingStatus == .pending) ? "sent.title" : "detail.reservationConfirmed")
     }
 
-    /// Friendly one-liner under the title; pluralizes "night" correctly.
+    /// Friendly one-liner under the title, naming the host when we know them.
     private var confirmationSubtitle: String {
         guard let confirmation else { return "" }
-        let nightsText = "\(nights) night\(nights == 1 ? "" : "s")"
         if confirmation.bookingStatus == .pending {
-            return "Waiting for the host to confirm your \(nightsText) at \(listing.title)."
+            if hasHost {
+                return String(format: loc.t("sent.subtitleHost"), hostFirstName, nightsText, listing.title)
+            }
+            return String(format: loc.t("sent.subtitle"), nightsText, listing.title)
         }
         return "You're booked at \(listing.title) for \(nightsText)."
+    }
+
+    /// "Sara" from "Sara Ahmed" — warmer than the full name in a sentence.
+    private var hostFirstName: String {
+        hostName.split(separator: " ").first.map(String.init) ?? hostName
+    }
+
+    /// "Adults 2 · Children 1 · Pets 1" — only the groups the guest added.
+    private var guestSummary: String {
+        var parts = ["\(loc.t("review.adults")) \(adults)"]
+        if children > 0 { parts.append("\(loc.t("review.children")) \(children)") }
+        if infants > 0 { parts.append("\(loc.t("review.infants")) \(infants)") }
+        if pets > 0 { parts.append("\(loc.t("review.pets")) \(pets)") }
+        return parts.joined(separator: " · ")
+    }
+
+    // MARK: - Review your request
+
+    /// The step between Reserve and sending: the stay at a glance, the price,
+    /// the cancellation terms, and a plain "you won't be charged yet", with
+    /// one "Send request" button at the bottom.
+    private var reviewSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(loc.t("review.title"))
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(Color.qkInk)
+                    Text(loc.t("review.subtitle"))
+                        .font(.subheadline)
+                        .foregroundStyle(Color.qkMuted)
+                }
+
+                // The place
+                HStack(spacing: 12) {
+                    Group {
+                        if let url = listing.sortedImageURLs.first {
+                            ListingImageView(url: url, placeholderIconSize: 20)
+                        } else {
+                            PhotoPlaceholder(iconSize: 20)
+                        }
+                    }
+                    .frame(width: 64, height: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(listing.title)
+                            .font(.headline)
+                            .foregroundStyle(Color.qkInk)
+                            .lineLimit(2)
+                        if hasHost {
+                            Text(String(format: loc.t("detail.hostedBy"), hostName))
+                                .font(.caption)
+                                .foregroundStyle(Color.qkMuted)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+
+                RoomNoticeView(propertyType: listing.propertyType, amenities: listing.amenities)
+
+                // Your stay
+                VStack(spacing: 0) {
+                    reviewRow(icon: "calendar", label: loc.t("review.dates"),
+                              value: "\(dateRangeLabel) · \(nightsText)") {
+                        afterReviewCloses { showingDatePicker = true }
+                    }
+                    Divider().padding(.leading, 44)
+                    reviewRow(icon: "person.2", label: loc.t("review.guests"),
+                              value: guestSummary) {
+                        afterReviewCloses {}
+                    }
+                }
+                .background(Color.qkCream)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                // Price
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(loc.t("review.price"))
+                        .font(.headline)
+                        .foregroundStyle(Color.qkInk)
+                    priceBreakdown
+                }
+
+                // Reassurance: nothing is charged now.
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "checkmark.shield.fill")
+                        .font(.system(size: 20))
+                        .foregroundStyle(Color.qkSuccess)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(loc.t("review.noChargeTitle"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.qkInk)
+                        Text(loc.t("review.noChargeBody"))
+                            .font(.subheadline)
+                            .foregroundStyle(Color.qkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.qkSuccess.opacity(0.08))
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                cancellationPolicySection
+
+                if let reserveError {
+                    Text(reserveError)
+                        .font(.footnote)
+                        .foregroundStyle(Color.qkBurgundy)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(20)
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                Task { await reserve() }
+            } label: {
+                QKPrimaryButtonLabel(title: loc.t("review.send"),
+                                     systemImage: "paperplane.fill",
+                                     isLoading: isReserving)
+            }
+            .buttonStyle(QKPressStyle())
+            .disabled(isReserving)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .background(.regularMaterial)
+        }
+        .background(Color.qkSurface.ignoresSafeArea())
+        .interactiveDismissDisabled(isReserving)
+    }
+
+    /// One "Dates / Guests" row of the review sheet, with an Edit link that
+    /// takes the guest back to change it.
+    private func reviewRow(icon: String, label: String, value: String,
+                           onEdit: @escaping () -> Void) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(Color.qkBurgundy)
+                .frame(width: 20)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.qkMuted)
+                Text(value)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.qkInk)
+            }
+            Spacer()
+            Button(loc.t("review.edit"), action: onEdit)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.qkBurgundy)
+                .disabled(isReserving)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 12)
+    }
+
+    /// One numbered "What happens next" step on the Request sent card.
+    private func nextStep(_ number: Int, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text("\(number)")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Color.qkCream)
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(Color.qkBurgundy))
+            Text(text)
+                .font(.system(size: 14))
+                .foregroundStyle(Color.qkInk)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
     }
 
     /// Dismiss the branded confirmation modal with a gentle fade.
@@ -471,13 +663,35 @@ struct ListingDetailView: View {
             .background(Color.qkTan)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
-            // Primary action
-            Button {
-                dismissConfirmation()
-            } label: {
-                QKPrimaryButtonLabel(title: loc.t("common.done"), height: 50)
+            // What happens next — so a pending request doesn't feel like a
+            // dead end.
+            if isPending {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(loc.t("sent.nextTitle"))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.qkMuted)
+                    nextStep(1, loc.t("sent.step1"))
+                    nextStep(2, loc.t("sent.step2"))
+                    nextStep(3, loc.t("sent.step3"))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(QKPressStyle())
+
+            // Actions
+            VStack(spacing: 6) {
+                Button {
+                    dismissConfirmation()
+                    AppNavigation.shared.pendingSection = .reservations
+                } label: {
+                    QKPrimaryButtonLabel(title: loc.t("sent.viewBookings"), height: 50)
+                }
+                .buttonStyle(QKPressStyle())
+
+                Button(loc.t("common.done")) { dismissConfirmation() }
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.qkBurgundy)
+                    .padding(.vertical, 8)
+            }
         }
         .padding(24)
         .frame(maxWidth: 340)
@@ -574,6 +788,9 @@ struct ListingDetailView: View {
                         .lineLimit(1)
                 }
             }
+            // A Room is one private room in a shared home — said up front.
+            RoomNoticeView(propertyType: listing.propertyType, amenities: listing.amenities)
+                .padding(.top, 4)
         }
     }
 
@@ -1201,21 +1418,29 @@ struct ListingDetailView: View {
             // the chosen nights) we itemize the blended nightly average × nights,
             // any length-of-stay discount, and the quote total. Otherwise we fall
             // back to the naive base-nightly × nights estimate.
-            priceBreakdown
+            // Before dates are chosen there is no stay to price and nothing to
+            // reserve: a hint takes the place of both.
+            if hasPickedDates {
+                priceBreakdown
+            } else {
+                HStack(spacing: 8) {
+                    Image(systemName: "hand.point.up.left")
+                        .foregroundStyle(Color.qkBurgundy)
+                    Text(loc.t("detail.pickDatesHint"))
+                        .font(.subheadline)
+                        .foregroundStyle(Color.qkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
 
             // Signup ID rejected: say so before the guest taps Reserve, with the
             // reason and a re-upload. Renders nothing otherwise.
             IdentityRejectedNotice()
 
-            if let reserveError {
-                Text(reserveError)
-                    .font(.footnote)
-                    .foregroundStyle(Color.qkBurgundy)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
+            if hasPickedDates {
             Button {
-                Task { await reserve() }
+                beginReserve()
             } label: {
                 QKPrimaryButtonLabel(
                     title: loc.t(auth.isAuthenticated ? "detail.reserve" : "detail.signInToReserve"),
@@ -1230,10 +1455,13 @@ struct ListingDetailView: View {
             }
             .buttonStyle(QKPressStyle())
             .disabled(isReserving)
+            .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
             }
         }
         .padding(18)
         .qkCard(lifts: false)
+        .animation(.easeInOut(duration: 0.2), value: hasPickedDates)
     }
 
     @ViewBuilder
@@ -1247,8 +1475,13 @@ struct ListingDetailView: View {
                         .foregroundStyle(Color.qkBurgundy)
                     Text(loc.t("detail.perNight")).font(.subheadline).foregroundStyle(Color.qkMuted)
                 }
-                Text("\(currency.format(totalEGP)) total · \(nights) night\(nights == 1 ? "" : "s")")
-                    .font(.caption2).foregroundStyle(Color.qkMuted)
+                if hasPickedDates {
+                    Text("\(currency.format(totalEGP)) \(loc.t("detail.totalLower")) · \(nightsText)")
+                        .font(.caption2).foregroundStyle(Color.qkMuted)
+                } else {
+                    Text(loc.t("detail.addDatesForTotal"))
+                        .font(.caption2).foregroundStyle(Color.qkMuted)
+                }
                 // Length-of-stay discounts the host offers (hidden when none).
                 if listing.hasLengthOfStayDiscount {
                     ListingDiscountNote(weekly: listing.weeklyDiscount, monthly: listing.monthlyDiscount)
@@ -1264,12 +1497,17 @@ struct ListingDetailView: View {
             }
             Spacer()
             Button {
-                Task { await reserve() }
+                // No dates yet → the button opens the calendar instead of
+                // reserving; it only becomes Reserve once a stay is chosen.
+                if hasPickedDates { beginReserve() } else { showingDatePicker = true }
             } label: {
-                Text(loc.t(auth.isAuthenticated ? "detail.reserve" : "explore.signIn"))
+                Text(loc.t(!hasPickedDates ? "detail.checkAvailability"
+                           : (auth.isAuthenticated ? "detail.reserve" : "explore.signIn")))
                     .fontWeight(.bold)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(Color.qkCream)
-                    .padding(.horizontal, 30)
+                    .padding(.horizontal, hasPickedDates ? 30 : 20)
                     .padding(.vertical, 14)
                     .background(LinearGradient.qkBurgundyCTA)
                     .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
@@ -1344,6 +1582,30 @@ struct ListingDetailView: View {
 
     // MARK: - Reserve action
 
+    /// Reserve tapped: a preview or a signed-out guest is stopped here as
+    /// before; everyone else gets the review sheet, which sends the request.
+    private func beginReserve() {
+        if interceptedByPreview() { return }
+        guard hasPickedDates else { showingDatePicker = true; return }
+        guard auth.isAuthenticated, BookingService.shared.token != nil else {
+            showingAuth = true
+            return
+        }
+        reserveError = nil
+        showingReview = true
+    }
+
+    /// Closes the review sheet, then runs `next` once it has gone, so a sheet
+    /// or full-screen cover it raises doesn't collide with the closing one.
+    private func afterReviewCloses(_ next: @escaping () -> Void) {
+        if showingReview {
+            showingReview = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: next)
+        } else {
+            next()
+        }
+    }
+
     private func reserve() async {
         reserveError = nil
 
@@ -1354,7 +1616,7 @@ struct ListingDetailView: View {
 
         // Guests must sign in first.
         guard auth.isAuthenticated, BookingService.shared.token != nil else {
-            showingAuth = true
+            afterReviewCloses { showingAuth = true }
             return
         }
 
@@ -1380,17 +1642,19 @@ struct ListingDetailView: View {
             // after the host approves (status → confirmed); the backend rejects
             // paying a pending booking. Show the "Request sent / awaiting host
             // approval" confirmation now, with no payment UI.
-            confirmation = booking
+            afterReviewCloses {
+                withAnimation(.easeInOut(duration: 0.2)) { confirmation = booking }
+            }
         } catch BookingError.notSignedIn {
-            showingAuth = true
+            afterReviewCloses { showingAuth = true }
         } catch BookingError.identity(let block, let message) {
             // Switched on the server's `code`, never on the message.
             switch block {
             case .incomplete:
-                showingCompleteAccount = true
+                afterReviewCloses { showingCompleteAccount = true }
             case .rejected:
                 reserveError = message.isEmpty ? nil : message
-                reuploadReason = message
+                afterReviewCloses { reuploadReason = message }
             }
             // The cached account was stale — re-read it so the notices match.
             Task { await auth.refreshSession() }

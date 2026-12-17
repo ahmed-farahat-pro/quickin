@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -103,6 +105,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -152,6 +155,8 @@ fun ListingDetailScreen(
     onReserve: (checkIn: String, checkOut: String, adults: Int, children: Int, infants: Int, pets: Int) -> Unit = { _, _, _, _, _, _ -> },
     onSignIn: () -> Unit = {},
     onResetReserve: () -> Unit = {},
+    /** "View my bookings" on the Request sent card — closes this screen onto the Trips tab. */
+    onOpenBookings: () -> Unit = {},
     isSaved: Boolean = false,
     onToggleSaved: () -> Unit = {},
     reviewsState: ListingReviewsUiState = ListingReviewsUiState(),
@@ -463,7 +468,8 @@ fun ListingDetailScreen(
                         cancellationPolicyState = cancellationPolicyState,
                         onSaveCancellationPolicy = onSaveCancellationPolicy,
                         previewAsGuest = previewAsGuest,
-                        onPreviewBlocked = { showPreviewNotice = true }
+                        onPreviewBlocked = { showPreviewNotice = true },
+                        onOpenBookings = onOpenBookings
                     )
 
                     // Guest reviews for this stay (real, from GET /api/local/reviews?listing_id=).
@@ -876,7 +882,9 @@ private fun ReservePanel(
     /** True when the host is previewing their own listing — the Reserve button files nothing. */
     previewAsGuest: Boolean = false,
     /** Raises the "Preview only" note in place of a blocked reserve. */
-    onPreviewBlocked: () -> Unit = {}
+    onPreviewBlocked: () -> Unit = {},
+    /** "View my bookings" on the Request sent card. */
+    onOpenBookings: () -> Unit = {}
 ) {
     var checkIn by remember { mutableStateOf("") }
     var checkOut by remember { mutableStateOf("") }
@@ -885,6 +893,7 @@ private fun ReservePanel(
     var infants by remember { mutableStateOf(0) }
     var pets by remember { mutableStateOf(0) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showReview by remember { mutableStateOf(false) }
     // Host-only: the "Manage availability" block/unblock sheet.
     var showAvailabilityManager by remember { mutableStateOf(false) }
     // Host-only: the "Edit cancellation policy" sheet.
@@ -949,6 +958,33 @@ private fun ReservePanel(
         )
     }
 
+    // "Review your request" — the step between Reserve and sending. It closes itself once the
+    // request lands (confirmation below) or the guest has to sign in first.
+    LaunchedEffect(state.confirmed, state.needsSignIn) {
+        if (state.confirmed != null || state.needsSignIn) showReview = false
+    }
+    if (showReview && nights > 0) {
+        ReviewRequestSheet(
+            listing = listing,
+            checkIn = checkIn,
+            checkOut = checkOut,
+            nights = nights,
+            adults = adults,
+            children = children,
+            infants = infants,
+            pets = pets,
+            quote = quote,
+            displayTotal = displayTotal,
+            cancellationPolicy = cancellationPolicy,
+            isSubmitting = state.isSubmitting,
+            error = state.error,
+            onEditDates = { showReview = false; showDatePicker = true },
+            onEditGuests = { showReview = false },
+            onSend = { onReserve(checkIn, checkOut, adults, children, infants, pets) },
+            onDismiss = { if (!state.isSubmitting) showReview = false }
+        )
+    }
+
     // A successful reservation surfaces a branded, on-brand confirmation modal over a
     // scrim. Bookings start as 'pending' — awaiting the host's confirmation.
     if (state.confirmed != null) {
@@ -956,6 +992,9 @@ private fun ReservePanel(
         ReservationConfirmationDialog(
             booking = b,
             listingTitle = listing.title,
+            hostName = listing.hostName,
+            nights = nights,
+            onOpenBookings = onOpenBookings,
             onDismiss = onResetReserve
         )
     }
@@ -1122,6 +1161,8 @@ private fun ReservePanel(
                 Text(state.error, color = ErrorRed, fontSize = 14.sp)
             }
 
+            // No dates yet → no Reserve button at all; the "Select your dates" hint above is the
+            // only call to action until the guest picks a stay.
             if (state.needsSignIn) {
                 GradientButton(
                     onClick = { if (previewAsGuest) onPreviewBlocked() else onSignIn() },
@@ -1130,15 +1171,19 @@ private fun ReservePanel(
                 ) {
                     Text(stringResource(R.string.detail_sign_in_to_reserve), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                 }
-            } else {
+            } else if (nights > 0) {
                 // The primary CTA on this screen — burgundy gradient + pulsing ring (qkPulse).
                 GradientButton(
                     onClick = {
                         // A preview never files a request. The backend refuses a host booking
                         // their own listing anyway, so without this the host's own preview would
                         // answer them with an error message a guest will never see.
+                        // Otherwise Reserve opens "Review your request"; that sheet sends it.
                         if (previewAsGuest) onPreviewBlocked()
-                        else onReserve(checkIn, checkOut, adults, children, infants, pets)
+                        else {
+                            if (state.error != null) onResetReserve()
+                            showReview = true
+                        }
                     },
                     enabled = canReserve,
                     pulse = canReserve,
@@ -1306,8 +1351,13 @@ private fun QuoteLine(label: String, value: String, valueColor: Color = Ink) {
 private fun ReservationConfirmationDialog(
     booking: Booking,
     listingTitle: String,
+    hostName: String?,
+    nights: Int,
+    onOpenBookings: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val host = hostName?.trim()?.split(" ")?.firstOrNull { it.isNotBlank() }
+    val nightsText = pluralStringResource(R.plurals.review_nights, nights.coerceAtLeast(1), nights.coerceAtLeast(1))
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -1322,7 +1372,9 @@ private fun ReservationConfirmationDialog(
                 .widthIn(max = 360.dp)
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -1330,7 +1382,7 @@ private fun ReservationConfirmationDialog(
                 PopIn { DrawCheckmark(size = 72.dp) }
 
                 Text(
-                    stringResource(R.string.detail_request_sent),
+                    stringResource(R.string.sent_title),
                     color = Ink,
                     fontWeight = FontWeight.Bold,
                     fontSize = 22.sp,
@@ -1338,7 +1390,8 @@ private fun ReservationConfirmationDialog(
                 )
 
                 Text(
-                    stringResource(R.string.detail_waiting_host_stay, listingTitle),
+                    if (!host.isNullOrBlank()) stringResource(R.string.sent_subtitle_host, host, nightsText, listingTitle)
+                    else stringResource(R.string.sent_subtitle, nightsText, listingTitle),
                     color = Muted,
                     fontSize = 15.sp,
                     textAlign = TextAlign.Center,
@@ -1370,8 +1423,19 @@ private fun ReservationConfirmationDialog(
                     }
                 }
 
+                // What happens next — so a pending request doesn't feel like a dead end.
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(stringResource(R.string.sent_next_title), color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    NextStep(1, stringResource(R.string.sent_step1))
+                    NextStep(2, stringResource(R.string.sent_step2))
+                    NextStep(3, stringResource(R.string.sent_step3))
+                }
+
                 Button(
-                    onClick = onDismiss,
+                    onClick = { onDismiss(); onOpenBookings() },
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Burgundy,
@@ -1381,9 +1445,227 @@ private fun ReservationConfirmationDialog(
                         .fillMaxWidth()
                         .height(50.dp)
                 ) {
-                    Text(stringResource(R.string.action_done), fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.sent_view_bookings), fontWeight = FontWeight.SemiBold)
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.action_done), color = Burgundy, fontWeight = FontWeight.SemiBold)
                 }
             }
+        }
+    }
+}
+
+/** One numbered "What happens next" step on the Request sent card. */
+@Composable
+private fun NextStep(number: Int, text: String) {
+    Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(22.dp)
+                .background(Burgundy, CircleShape)
+        ) {
+            Text("$number", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(text, color = Ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+    }
+}
+
+/**
+ * "Review your request" — the step between Reserve and sending: the place, the dates and guests
+ * (each with an Edit link back), the price, a plain "you won't be charged yet", the cancellation
+ * terms, and one "Send request" button. A LazyColumn so the sheet always scrolls on short screens.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReviewRequestSheet(
+    listing: Listing,
+    checkIn: String,
+    checkOut: String,
+    nights: Int,
+    adults: Int,
+    children: Int,
+    infants: Int,
+    pets: Int,
+    quote: StayQuote?,
+    displayTotal: Double,
+    cancellationPolicy: String,
+    isSubmitting: Boolean,
+    error: String?,
+    onEditDates: () -> Unit,
+    onEditGuests: () -> Unit,
+    onSend: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { !isSubmitting }
+    )
+    val nightsText = pluralStringResource(R.plurals.review_nights, nights, nights)
+    val guestParts = buildList {
+        add("${stringResource(R.string.review_adults)} $adults")
+        if (children > 0) add("${stringResource(R.string.review_children)} $children")
+        if (infants > 0) add("${stringResource(R.string.review_infants)} $infants")
+        if (pets > 0) add("${stringResource(R.string.review_pets)} $pets")
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = CreamPage,
+        contentColor = Ink
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(R.string.review_title), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.review_subtitle), color = Muted, fontSize = 14.sp)
+                }
+            }
+            // The place
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DataUrlAwareImage(
+                        url = listing.sortedImageUrls.firstOrNull(),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Tan)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(listing.title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                        val host = listing.hostName?.trim().orEmpty()
+                        if (host.isNotEmpty()) {
+                            Text(stringResource(R.string.review_hosted_by, host), color = Muted, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+            // Your stay
+            item {
+                Surface(color = Color.White, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        ReviewRow(
+                            icon = Icons.Filled.DateRange,
+                            label = stringResource(R.string.review_dates),
+                            value = "$checkIn → $checkOut · $nightsText",
+                            enabled = !isSubmitting,
+                            onEdit = onEditDates
+                        )
+                        HorizontalDivider(color = Tan, modifier = Modifier.padding(start = 46.dp))
+                        ReviewRow(
+                            icon = Icons.Filled.People,
+                            label = stringResource(R.string.review_guests),
+                            value = guestParts.joinToString(" · "),
+                            enabled = !isSubmitting,
+                            onEdit = onEditGuests
+                        )
+                    }
+                }
+            }
+            // Price
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.review_price), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    if (quote != null) {
+                        QuoteLine(
+                            label = stringResource(
+                                R.string.pricing_nights,
+                                com.quickin.app.CurrencyManager.format(quote.nightlyAvg),
+                                quote.nights
+                            ),
+                            value = com.quickin.app.CurrencyManager.format(quote.subtotal)
+                        )
+                        if (quote.hasDiscount) {
+                            QuoteLine(
+                                label = stringResource(R.string.growth_discount_off_label, quote.discountPercent),
+                                value = "−" + com.quickin.app.CurrencyManager.format(quote.subtotal - quote.total),
+                                valueColor = GoldDeep
+                            )
+                        }
+                    } else {
+                        QuoteLine(
+                            label = stringResource(
+                                R.string.detail_nights,
+                                com.quickin.app.CurrencyManager.format(listing.pricePerNight),
+                                nights
+                            ),
+                            value = com.quickin.app.CurrencyManager.format(displayTotal)
+                        )
+                    }
+                    HorizontalDivider(color = Tan)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(stringResource(R.string.detail_total), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                        Text(com.quickin.app.CurrencyManager.format(displayTotal), color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    }
+                }
+            }
+            // Reassurance: nothing is charged now.
+            item {
+                Surface(color = Color(0xFF2E7D32).copy(alpha = 0.08f), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(14.dp)) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Color(0xFF2E7D32), modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(stringResource(R.string.review_no_charge_title), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.review_no_charge_body), color = Muted, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+            item { CancellationPolicySection(policy = cancellationPolicy) }
+            if (error != null) {
+                item { Text(error, color = ErrorRed, fontSize = 14.sp) }
+            }
+            item {
+                GradientButton(
+                    onClick = onSend,
+                    enabled = !isSubmitting,
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 54.dp
+                ) {
+                    if (isSubmitting) {
+                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.height(22.dp))
+                    } else {
+                        Text(stringResource(R.string.review_send), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One "Dates / Guests" row of the review sheet, with an Edit link back. */
+@Composable
+private fun ReviewRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    value: String,
+    enabled: Boolean,
+    onEdit: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 12.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = Burgundy, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(value, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        }
+        TextButton(onClick = onEdit, enabled = enabled) {
+            Text(stringResource(R.string.review_edit), color = Burgundy, fontWeight = FontWeight.SemiBold)
         }
     }
 }

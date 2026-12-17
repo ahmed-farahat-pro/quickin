@@ -37,7 +37,7 @@ func check(_ condition: Bool, _ label: String) {
 /// Studio is the one row that is not a straight copy: product wrote "must be 0", meaning no
 /// separate bedroom, and the floor is 1 — so the rule is "exactly 1".
 let TABLE: [(String, Int)] = [
-    ("Apartment", 5), ("House", 6), ("Villa", 8), ("Cabin", 3), ("Studio", 1),
+    ("Apartment", 5), ("House", 6), ("Villa", 8), ("Cabin", 3), ("Studio", 1), ("Room", 1),
     ("Loft", 3), ("Chalet", 6), ("Cottage", 4), ("Guest suite", 2),
 ]
 

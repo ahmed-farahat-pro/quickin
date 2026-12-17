@@ -48,7 +48,7 @@ final class ListingsViewModel: ObservableObject {
 
     /// Property types offered in the Filters sheet, matching the backend's
     /// case-insensitive `propertyType` values.
-    let propertyTypes: [String] = ["Apartment", "Chalet", "House", "Villa"]
+    let propertyTypes: [String] = ["Apartment", "Chalet", "House", "Villa", "Room"]
 
     /// True once the user has run a filtered search — used to switch the empty
     /// state copy from "seed the database" to "no stays match your search".

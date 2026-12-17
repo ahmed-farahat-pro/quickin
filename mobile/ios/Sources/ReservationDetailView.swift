@@ -1152,6 +1152,8 @@ struct ReservationDetailView: View {
     }
 
     private func detailsCard(_ detail: ReservationDetail) -> some View {
+        VStack(spacing: 12) {
+        RoomNoticeView(propertyType: detail.listingPropertyType, amenities: detail.listingAmenities ?? [])
         VStack(spacing: 0) {
             detailRow(icon: "calendar", label: "Dates", value: detail.dateRangeText)
             Divider()
@@ -1178,6 +1180,7 @@ struct ReservationDetailView: View {
         .padding(.vertical, 4)
         .padding(.horizontal, 16)
         .qkCard()
+        }
     }
 
     /// "Host phone" row styled like `detailRow`, tapping it dials the host.

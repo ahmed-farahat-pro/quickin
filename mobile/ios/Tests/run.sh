@@ -69,6 +69,12 @@ swiftc -o "$OUT/host-welcome-rules" \
   Sources/HostWelcomeRules.swift
 "$OUT/host-welcome-rules"
 
+echo "\nListingRoomPolicy — a private room must say whether its bathroom is private or shared\n"
+swiftc -o "$OUT/listing-room-policy" \
+  Tests/ListingRoomPolicyTests/main.swift \
+  Sources/ListingRoomPolicy.swift
+"$OUT/listing-room-policy"
+
 echo "\nListingCapacityPolicy — how small, and how large, a place may claim to be\n"
 swiftc -o "$OUT/listing-capacity-policy" \
   Tests/ListingCapacityPolicyTests/main.swift \

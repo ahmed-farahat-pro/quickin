@@ -97,7 +97,7 @@ class ListingCapacityPolicyTest {
      * no separate bedroom, and the floor is 1 — so the rule is "exactly 1".
      */
     private val table = listOf(
-        "Apartment" to 5, "House" to 6, "Villa" to 8, "Cabin" to 3, "Studio" to 1,
+        "Apartment" to 5, "House" to 6, "Villa" to 8, "Cabin" to 3, "Studio" to 1, "Room" to 1,
         "Loft" to 3, "Chalet" to 6, "Cottage" to 4, "Guest suite" to 2
     )
 

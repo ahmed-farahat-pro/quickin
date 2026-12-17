@@ -1154,4 +1154,42 @@
     <string name="check_times_title">Entrada y salida</string>
     <string name="check_times_check_in">Entrada</string>
     <string name="check_times_check_out">Salida</string>
+    <string name="review_title">Revisa tu solicitud</string>
+    <string name="review_subtitle">Échale un vistazo y envía tu solicitud al anfitrión.</string>
+    <string name="review_dates">Fechas</string>
+    <string name="review_guests">Huéspedes</string>
+    <string name="review_edit">Editar</string>
+    <string name="review_adults">Adultos</string>
+    <string name="review_children">Niños</string>
+    <string name="review_infants">Bebés</string>
+    <string name="review_pets">Mascotas</string>
+    <string name="review_price">Detalle del precio</string>
+    <string name="review_hosted_by">Anfitrión: %1$s</string>
+    <string name="review_no_charge_title">Aún no se te cobrará nada</string>
+    <string name="review_no_charge_body">El anfitrión revisa tu solicitud primero. Solo pagas cuando la acepte.</string>
+    <string name="review_send">Enviar solicitud</string>
+    <string name="sent_title">¡Solicitud enviada!</string>
+    <string name="sent_subtitle_host">%1$s revisará tu solicitud de %2$s en %3$s.</string>
+    <string name="sent_subtitle">El anfitrión revisará tu solicitud de %1$s en %2$s.</string>
+    <string name="sent_next_title">Qué pasa ahora</string>
+    <string name="sent_step1">El anfitrión revisa tu solicitud</string>
+    <string name="sent_step2">Cuando la acepte, pagas para confirmar tu estancia</string>
+    <string name="sent_step3">¡Haz las maletas y disfruta del viaje!</string>
+    <string name="sent_view_bookings">Ver mis reservas</string>
+    <plurals name="review_nights">
+        <item quantity="one">%d noche</item>
+        <item quantity="many">%d noches</item>
+        <item quantity="other">%d noches</item>
+    </plurals>
+    <!-- Private-room listings (ListingRoomPolicy, 2026-12-16) -->
+    <string name="property_type_room">Habitación</string>
+    <string name="room_bathroom_label">Baño</string>
+    <string name="room_bathroom_private">Baño privado</string>
+    <string name="room_bathroom_shared">Baño compartido</string>
+    <string name="room_bathroom_hint">Alquilar una habitación: el huésped tiene esta habitación para sí y comparte el resto de la casa. Indica cómo es el baño.</string>
+    <string name="room_bathroom_required">Para una habitación, indica si el baño es privado o compartido</string>
+    <string name="room_private_room">Habitación privada</string>
+    <string name="room_notice">Estás reservando una habitación privada en una casa compartida, no el alojamiento entero.</string>
+    <string name="room_private_bathroom_note">El baño es solo para ti.</string>
+    <string name="room_shared_bathroom_note">El baño se comparte con otras personas de la casa.</string>
 </resources>

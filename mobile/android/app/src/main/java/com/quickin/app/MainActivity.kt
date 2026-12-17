@@ -1267,6 +1267,21 @@ private fun MainApp() {
                 showAuth = true
             },
             onResetReserve = bookingsViewModel::resetReserve,
+            // "View my bookings" on the Request sent card: leave the listing for the Trips tab.
+            onOpenBookings = {
+                bookingsViewModel.resetReserve()
+                reviewsViewModel.clearListingReviews()
+                listingsViewModel.clearHostListings()
+                availabilityViewModel.clearGuest()
+                availabilityViewModel.clearHost()
+                trustViewModel.clearHostBadges()
+                trustViewModel.resetReport()
+                commentsViewModel.clearListing()
+                focusCommentsFor = null
+                selectedListing = null
+                previewingAsGuest = false
+                selectedTab = GUEST_TABS.indexOfFirst { it.key == "Trips" }.coerceAtLeast(0)
+            },
             isSaved = wishlistState.listingIds.contains(current.id),
             onToggleSaved = {
                 if (authState.isAuthenticated) {

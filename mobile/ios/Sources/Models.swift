@@ -842,9 +842,15 @@ struct ReservationDetail: Codable, Identifiable, Hashable {
     /// defaults then. Display through `CheckTimes.display`.
     var checkInTime: String? = nil
     var checkOutTime: String? = nil
+    /// The booked listing's type + amenities ('Room' + a bathroom tag = a private
+    /// room in a shared home, ListingRoomPolicy). nil on older backends.
+    var listingPropertyType: String? = nil
+    var listingAmenities: [String]? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, title, location, region, guests, status
+        case listingPropertyType = "listing_property_type"
+        case listingAmenities = "listing_amenities"
         case hostPhone = "host_phone"
         case checkInTime = "check_in_time"
         case checkOutTime = "check_out_time"

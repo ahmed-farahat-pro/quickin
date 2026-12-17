@@ -229,7 +229,9 @@ fun EditListingScreen(
     // app doesn't know about stays visible (and removable) instead of silently disappearing on save.
     val amenityOptions = remember(listing.id) {
         AMENITY_OPTIONS + seed.amenities.filter { existing ->
-            AMENITY_OPTIONS.none { it.equals(existing, ignoreCase = true) }
+            AMENITY_OPTIONS.none { it.equals(existing, ignoreCase = true) } &&
+                // The room's bathroom tag has its own picker, not a chip.
+                !com.quickin.app.ListingRoomPolicy.isBathroomTag(existing)
         }
     }
 
@@ -367,6 +369,8 @@ fun EditListingScreen(
                 capacityBlockerRes(maxGuests, bedrooms, beds, bathrooms, propertyType)!!,
                 *capacityBlockerArgs(maxGuests, bedrooms, beds, bathrooms, propertyType)
             )
+        com.quickin.app.ListingRoomPolicy.needsBathroom(propertyType, selectedAmenities) ->
+            stringResource(R.string.room_bathroom_required)
         !hasChanges -> stringResource(R.string.listing_edit_no_changes)
         else -> null
     }
@@ -418,7 +422,11 @@ fun EditListingScreen(
                 SectionHeader(stringResource(R.string.listing_edit_section_basics))
                 StepBasics(
                     title = title, onTitle = { title = it },
-                    propertyType = propertyType, onPropertyType = { propertyType = it },
+                    propertyType = propertyType, onPropertyType = {
+                        propertyType = it
+                        // A room IS its one bedroom (ListingCapacityPolicy: room 1).
+                        if (com.quickin.app.ListingRoomPolicy.isRoom(it)) bedrooms = "1"
+                    },
                     description = description, onDescription = { description = it },
                     titleProblem = titleProblem,
                     aiWriter = aiWriter,
@@ -483,6 +491,10 @@ fun EditListingScreen(
                     onToggleAmenity = { amenity ->
                         if (selectedAmenities.contains(amenity)) selectedAmenities.remove(amenity)
                         else selectedAmenities.add(amenity)
+                    },
+                    onSetRoomBathroom = { choice ->
+                        val next = com.quickin.app.ListingRoomPolicy.with(choice, selectedAmenities.toList())
+                        selectedAmenities.clear(); selectedAmenities.addAll(next)
                     },
                     cancellationPolicy = cancellationPolicy,
                     onCancellationPolicy = { cancellationPolicy = it },
@@ -595,7 +607,8 @@ fun EditListingScreen(
                             // left alone rather than being rewritten with what we happen to hold.
                             resort.takeIf { it != seed.resort },
                             price, maxGuests, bedrooms, beds, bathrooms,
-                            propertyType, selectedAmenities.toList(),
+                            propertyType,
+                            com.quickin.app.ListingRoomPolicy.normalized(selectedAmenities.toList(), propertyType),
                             pickedLatLng?.latitude, pickedLatLng?.longitude,
                             cancellationPolicy, weeklyDiscount, monthlyDiscount,
                             weekendPrice, WeekendSchedule.normalize(weekendDays),

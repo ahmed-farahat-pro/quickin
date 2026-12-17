@@ -50,6 +50,8 @@ object ListingCapacityPolicy {
         "chalet" to 6,
         "cottage" to 4,
         "guest suite" to 2,
+        // A private room in a shared home (2026-12-16): the room IS the bedroom.
+        "room" to 1,
     )
 
     /**

@@ -51,6 +51,8 @@ enum ListingCapacityPolicy {
         "chalet": 6,
         "cottage": 4,
         "guest suite": 2,
+        // A private room in a shared home (2026-12-16): the room IS the bedroom.
+        "room": 1,
     ]
 
     /// The bedroom ceiling for a type the table does not name.

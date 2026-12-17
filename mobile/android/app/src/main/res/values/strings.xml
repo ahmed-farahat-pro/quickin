@@ -1277,4 +1277,41 @@
     <string name="check_times_title">Check-in &amp; check-out</string>
     <string name="check_times_check_in">Check-in</string>
     <string name="check_times_check_out">Check-out</string>
+    <string name="review_title">Review your request</string>
+    <string name="review_subtitle">Have a quick look, then send your request to the host.</string>
+    <string name="review_dates">Dates</string>
+    <string name="review_guests">Guests</string>
+    <string name="review_edit">Edit</string>
+    <string name="review_adults">Adults</string>
+    <string name="review_children">Children</string>
+    <string name="review_infants">Infants</string>
+    <string name="review_pets">Pets</string>
+    <string name="review_price">Price details</string>
+    <string name="review_hosted_by">Hosted by %1$s</string>
+    <string name="review_no_charge_title">You won\'t be charged yet</string>
+    <string name="review_no_charge_body">The host looks at your request first. You only pay once they accept.</string>
+    <string name="review_send">Send request</string>
+    <string name="sent_title">Request sent!</string>
+    <string name="sent_subtitle_host">%1$s will look at your request for %2$s at %3$s.</string>
+    <string name="sent_subtitle">The host will look at your request for %1$s at %2$s.</string>
+    <string name="sent_next_title">What happens next</string>
+    <string name="sent_step1">The host reviews your request</string>
+    <string name="sent_step2">Once they accept, you pay to lock in your stay</string>
+    <string name="sent_step3">Pack your bags and enjoy your trip!</string>
+    <string name="sent_view_bookings">View my bookings</string>
+    <plurals name="review_nights">
+        <item quantity="one">%d night</item>
+        <item quantity="other">%d nights</item>
+    </plurals>
+    <!-- Private-room listings (ListingRoomPolicy, 2026-12-16) -->
+    <string name="property_type_room">Room</string>
+    <string name="room_bathroom_label">Bathroom</string>
+    <string name="room_bathroom_private">Private bathroom</string>
+    <string name="room_bathroom_shared">Shared bathroom</string>
+    <string name="room_bathroom_hint">Renting a room: the guest gets this bedroom to themselves and shares the rest of the home. Tell them about the bathroom.</string>
+    <string name="room_bathroom_required">For a room, please say whether the bathroom is private or shared</string>
+    <string name="room_private_room">Private room</string>
+    <string name="room_notice">You’re booking a private room in a shared home, not the entire place.</string>
+    <string name="room_private_bathroom_note">The bathroom is yours alone.</string>
+    <string name="room_shared_bathroom_note">The bathroom is shared with others in the home.</string>
 </resources>

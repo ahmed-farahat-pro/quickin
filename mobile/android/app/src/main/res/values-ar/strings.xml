@@ -1265,4 +1265,45 @@
     <string name="check_times_title">تسجيل الوصول والمغادرة</string>
     <string name="check_times_check_in">تسجيل الوصول</string>
     <string name="check_times_check_out">تسجيل المغادرة</string>
+    <string name="review_title">راجع طلبك</string>
+    <string name="review_subtitle">ألقِ نظرة سريعة، ثم أرسل طلبك إلى المضيف.</string>
+    <string name="review_dates">التواريخ</string>
+    <string name="review_guests">الضيوف</string>
+    <string name="review_edit">تعديل</string>
+    <string name="review_adults">بالغون</string>
+    <string name="review_children">أطفال</string>
+    <string name="review_infants">رضّع</string>
+    <string name="review_pets">حيوانات أليفة</string>
+    <string name="review_price">تفاصيل السعر</string>
+    <string name="review_hosted_by">المضيف: %1$s</string>
+    <string name="review_no_charge_title">لن يتم خصم أي مبلغ الآن</string>
+    <string name="review_no_charge_body">يراجع المضيف طلبك أولاً، ولا تدفع إلا بعد موافقته.</string>
+    <string name="review_send">أرسل الطلب</string>
+    <string name="sent_title">تم إرسال طلبك!</string>
+    <string name="sent_subtitle_host">سيراجع %1$s طلبك لـ %2$s في %3$s.</string>
+    <string name="sent_subtitle">سيراجع المضيف طلبك لـ %1$s في %2$s.</string>
+    <string name="sent_next_title">ماذا بعد؟</string>
+    <string name="sent_step1">يراجع المضيف طلبك</string>
+    <string name="sent_step2">بعد موافقته، تدفع لتأكيد إقامتك</string>
+    <string name="sent_step3">جهّز حقائبك واستمتع برحلتك!</string>
+    <string name="sent_view_bookings">عرض حجوزاتي</string>
+    <plurals name="review_nights">
+        <item quantity="zero">%d ليالٍ</item>
+        <item quantity="one">ليلة واحدة</item>
+        <item quantity="two">ليلتان</item>
+        <item quantity="few">%d ليالٍ</item>
+        <item quantity="many">%d ليلة</item>
+        <item quantity="other">%d ليلة</item>
+    </plurals>
+    <!-- Private-room listings (ListingRoomPolicy, 2026-12-16) -->
+    <string name="property_type_room">غرفة</string>
+    <string name="room_bathroom_label">الحمام</string>
+    <string name="room_bathroom_private">حمام خاص</string>
+    <string name="room_bathroom_shared">حمام مشترك</string>
+    <string name="room_bathroom_hint">تأجير غرفة: يحصل الضيف على هذه الغرفة لنفسه ويشارك بقية المنزل. أخبره عن الحمام.</string>
+    <string name="room_bathroom_required">عند تأجير غرفة، يرجى تحديد ما إذا كان الحمام خاصًا أم مشتركًا</string>
+    <string name="room_private_room">غرفة خاصة</string>
+    <string name="room_notice">أنت تحجز غرفة خاصة في منزل مشترك، وليس المكان بالكامل.</string>
+    <string name="room_private_bathroom_note">الحمام لك وحدك.</string>
+    <string name="room_shared_bathroom_note">الحمام مشترك مع آخرين في المنزل.</string>
 </resources>

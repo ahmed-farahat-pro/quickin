@@ -38,6 +38,8 @@ enum Amenities {
     /// Arabic display strings keyed by the lowercased canonical English value.
     private static let arabicLabels: [String: String] = [
         "wifi": "واي فاي",
+        "private bathroom": "حمام خاص",
+        "shared bathroom": "حمام مشترك",
         "pool": "حمام سباحة",
         "kitchen": "مطبخ",
         "air conditioning": "تكييف",

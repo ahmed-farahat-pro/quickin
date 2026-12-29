@@ -109,6 +109,7 @@ import com.quickin.app.HostCalendarSelection.RunPosition
 import com.quickin.app.HostCalendarUiState
 import com.quickin.app.HostCalendarViewModel
 import com.quickin.app.Listing
+import com.quickin.app.ListingPricingRules
 import com.quickin.app.PriceSource
 import com.quickin.app.R
 import com.quickin.app.ui.theme.Burgundy
@@ -229,7 +230,7 @@ fun HostCalendarScreen(
                     state = state,
                     currency = currency,
                     priceText = priceText,
-                    onPriceChange = { priceText = it; localError = null },
+                    onPriceChange = { priceText = ListingPricingRules.toAsciiPrice(it); localError = null },
                     guestPreview = onGuestPreview(priceText),
                     localError = localError,
                     onSetPrice = {

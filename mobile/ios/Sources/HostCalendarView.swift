@@ -634,7 +634,7 @@ struct HostCalendarView: View {
     private func editor(stats: (total: Int, blocked: Int, custom: Int), span: (min: Double, max: Double)?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                TextField(span.map { Sel.grouped($0.min) } ?? loc.t("calendar.pricePlaceholder"), text: $priceText)
+                TextField(span.map { Sel.grouped($0.min) } ?? loc.t("calendar.pricePlaceholder"), text: Binding(get: { priceText }, set: { priceText = ListingPricingRules.toAsciiPrice($0) }))
                     .keyboardType(.numberPad)
                     .focused($priceFocused)
                     .font(.system(size: 16, weight: .semibold))

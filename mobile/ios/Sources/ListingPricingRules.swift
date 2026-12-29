@@ -48,6 +48,24 @@ enum ListingPricingRules {
         let problem: Problem
     }
 
+    /// A typed price with its Arabic-keyboard characters written the ASCII way,
+    /// because `Double(_:)` only reads ASCII: Arabic-Indic (٠-٩) and Persian
+    /// (۰-۹) digits folded, `٫` read as the decimal point, and `٬` dropped where
+    /// it groups thousands. The twin of `toAsciiPrice` in `listing-pricing-core.ts`.
+    static func toAsciiPrice(_ text: String) -> String {
+        var out = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            switch scalar.value {
+            case 0x0660...0x0669, 0x06F0...0x06F9: out.append(Unicode.Scalar(UInt8(0x30 + (scalar.value & 0xF))))
+            case 0x066B: out.append(".")
+            default: out.append(scalar)
+            }
+        }
+        return String(out).replacingOccurrences(
+            of: "(?<=[0-9])\\u066C(?=[0-9]{3}(?![0-9]))", with: "", options: .regularExpression
+        )
+    }
+
     /// Judge one typed rate.
     ///
     /// - `.success(nil)` — the field is empty, i.e. no rate. This is what CLEARS
@@ -56,7 +74,7 @@ enum ListingPricingRules {
     ///   the server stores it.
     /// - `.failure` — the host typed something that is not a price.
     static func checkPrice(_ text: String) -> Result<Double?, Problem> {
-        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        let trimmed = toAsciiPrice(text).trimmingCharacters(in: .whitespaces)
         if trimmed.isEmpty { return .success(nil) }
         guard let value = Double(trimmed), value.isFinite else { return .failure(.notANumber) }
         guard value > 0 else { return .failure(.notPositive) }

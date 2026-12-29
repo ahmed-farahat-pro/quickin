@@ -1634,7 +1634,7 @@ private struct DetailsStep: View {
             Text(L.t("listing.wizard.currency"))
                 .font(.headline)
                 .foregroundStyle(Color.qkMuted)
-            TextField("0", text: $priceText)
+            TextField("0", text: Binding(get: { priceText }, set: { priceText = ListingPricingRules.toAsciiPrice($0) }))
                 .keyboardType(.numberPad)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Color.qkInk)

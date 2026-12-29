@@ -1469,7 +1469,7 @@ private fun MoneyField(
 ) {
     OutlinedTextField(
         value = value,
-        onValueChange = { input -> onChange(input.filter { it.isDigit() }.take(7)) },
+        onValueChange = { input -> onChange(com.quickin.app.ListingPricingRules.toAsciiPrice(input).filter { it.isDigit() }.take(7)) },
         label = { Text(label, fontSize = 12.sp) },
         singleLine = true,
         isError = error != null,
@@ -4544,9 +4544,9 @@ private fun geocodeViaHttp(address: String): GeocodeResult? {
     }.getOrNull()
 }
 
-/** Keeps digits (and a single dot when [decimal]); used for price / count inputs. */
+/** Keeps digits, Arabic ones as ASCII (and a single dot when [decimal]); used for price / count inputs. */
 private fun String.filterNumeric(decimal: Boolean = false): String {
-    val filtered = filter { it.isDigit() || (decimal && it == '.') }
+    val filtered = com.quickin.app.ListingPricingRules.toAsciiPrice(this).filter { it.isDigit() || (decimal && it == '.') }
     if (!decimal) return filtered.take(4)
     // Allow at most one decimal point.
     val firstDot = filtered.indexOf('.')

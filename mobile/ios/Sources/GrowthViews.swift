@@ -481,9 +481,10 @@ struct SeasonalPricingFields: View {
     }
 
     /// Keep only digits (EGP whole numbers), so the field can't carry a stray
-    /// separator/decimal that the backend would reject.
+    /// separator/decimal that the backend would reject. Arabic digits are kept,
+    /// as the ASCII digits they stand for.
     private static func sanitize(_ raw: String) -> String {
-        String(raw.filter(\.isNumber).prefix(7))
+        String(ListingPricingRules.toAsciiPrice(raw).filter { $0.isASCII && $0.isNumber }.prefix(7))
     }
 }
 

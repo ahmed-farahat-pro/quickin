@@ -76,6 +76,25 @@ class ListingPricingRulesTest {
         assertEquals(1.0, ListingPricingRules.checkPrice("1").getOrThrow())
     }
 
+    // ---- An Arabic keyboard --------------------------------------------------------------------
+
+    @Test
+    fun `a rate typed in Arabic or Persian digits is the same rate`() {
+        for (text in listOf("٢٥٠٠", "۲۵۰۰", " ٢5٠0 ", "٢٬٥٠٠")) {
+            assertEquals("\"$text\"", 2500.0, ListingPricingRules.checkPrice(text).getOrThrow())
+        }
+        assertEquals(2501.0, ListingPricingRules.checkPrice("٢٥٠٠٫٦").getOrThrow())
+        assertEquals("0123456789", ListingPricingRules.toAsciiPrice("٠١٢٣٤٥٦٧٨٩"))
+        assertEquals(mapOf("7" to 8500.0), ListingPricingRules.checkMonths(mapOf("7" to "٨٥٠٠")).getOrThrow())
+    }
+
+    @Test
+    fun `zero and junk are still refused in Arabic`() {
+        assertEquals(ListingPricingRules.Problem.NOT_POSITIVE, ListingPricingRules.problemWith("٠"))
+        assertEquals(ListingPricingRules.Problem.NOT_A_NUMBER, ListingPricingRules.problemWith("٢٬٥"))
+        assertEquals(ListingPricingRules.Problem.NOT_A_NUMBER, ListingPricingRules.problemWith("٢٥٠٠ جنيه"))
+    }
+
     // ---- The twelve months --------------------------------------------------------------------
 
     @Test

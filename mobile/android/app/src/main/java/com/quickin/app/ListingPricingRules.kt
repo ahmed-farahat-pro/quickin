@@ -35,6 +35,17 @@ object ListingPricingRules {
         NOT_POSITIVE
     }
 
+    /** An Arabic thousands separator that really groups thousands. */
+    private val ARABIC_GROUPING = Regex("(?<=[0-9])\\u066C(?=[0-9]{3}(?![0-9]))")
+
+    /**
+     * A typed price with its Arabic-keyboard characters written the ASCII way, because
+     * `toDoubleOrNull` only reads ASCII: digits folded, `٫` read as the decimal point, and `٬`
+     * dropped where it groups thousands. The twin of `toAsciiPrice` in `listing-pricing-core.ts`.
+     */
+    fun toAsciiPrice(text: String): String =
+        PhoneRules.toAsciiDigits(text).replace('\u066B', '.').replace(ARABIC_GROUPING, "")
+
     /**
      * Judge one typed rate.
      *
@@ -44,7 +55,7 @@ object ListingPricingRules {
      * - `failure` — the host typed something that is not a price.
      */
     fun checkPrice(text: String): Result<Double?> {
-        val trimmed = text.trim()
+        val trimmed = toAsciiPrice(text).trim()
         if (trimmed.isEmpty()) return Result.success(null)
         val value = trimmed.toDoubleOrNull()
         if (value == null || !value.isFinite()) return Result.failure(ListingPriceException(Problem.NOT_A_NUMBER))

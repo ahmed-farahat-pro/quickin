@@ -78,6 +78,19 @@ check(valueOf("4999.6") == 5000, "a fractional rate is rounded to whole EGP")
 check(valueOf("1") == 1, "1 is the smallest rate that is still a rate")
 
 // ---------------------------------------------------------------------------
+print("checkPrice — a rate typed on an Arabic keyboard")
+// ---------------------------------------------------------------------------
+
+for text in ["٢٥٠٠", "۲۵۰۰", " ٢5٠0 ", "٢٬٥٠٠"] {
+    check(valueOf(text) == 2500, "\"\(text)\" is 2500")
+}
+check(valueOf("٢٥٠٠٫٦") == 2501, "the Arabic decimal separator is a decimal point")
+check(ListingPricingRules.toAsciiPrice("٠١٢٣٤٥٦٧٨٩") == "0123456789", "every Arabic-Indic digit folds")
+check(problemOf("٠") == .notPositive, "an Arabic zero is still refused")
+check(problemOf("٢٬٥") == .notANumber, "a separator that groups nothing is not guessed at")
+check(problemOf("٢٥٠٠ جنيه") == .notANumber, "digits with words are still refused")
+
+// ---------------------------------------------------------------------------
 print("checkMonths — the twelve seasonal rates")
 // ---------------------------------------------------------------------------
 
@@ -88,6 +101,7 @@ func monthsOf(_ input: [String: String]) -> [String: Double]? {
 
 check(monthsOf(["7": "8500", "8": "", "9": "   "]) == ["7": 8500],
       "only the months the host priced are sent")
+check(monthsOf(["7": "٨٥٠٠"]) == ["7": 8500], "a month typed in Arabic digits is kept")
 check(monthsOf([:]) == [:], "no months at all is normal, not an error")
 
 let zeroMonth = ListingPricingRules.failingMonth(["8": "0"])

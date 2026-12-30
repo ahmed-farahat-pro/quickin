@@ -619,7 +619,7 @@ struct AddListingView: View {
                             recenterTarget: $recenterTarget,
                             recenterToken: $recenterToken,
                             search: locationSearch,
-                            onSearch: { Task { await locationSearch.search(searchQuery) } },
+                            onSearch: { Task { await locationSearch.search(searchQuery, region: region, country: country) } },
                             onSelect: { applyPlace($0) },
                             onUseCurrentLocation: { locationSearch.requestCurrentLocation() }
                         ) }
@@ -2726,7 +2726,7 @@ struct EditListingView: View {
                             recenterTarget: $recenterTarget,
                             recenterToken: $recenterToken,
                             search: locationSearch,
-                            onSearch: { Task { await locationSearch.search(searchQuery) } },
+                            onSearch: { Task { await locationSearch.search(searchQuery, region: draft.region, country: draft.country) } },
                             onSelect: { applyPlace($0) },
                             onUseCurrentLocation: { locationSearch.requestCurrentLocation() }
                         ) }

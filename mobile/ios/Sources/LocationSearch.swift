@@ -60,7 +60,12 @@ final class LocationSearchManager: NSObject, ObservableObject {
 
     /// Search for `query` and publish the top matches in `results`. Clears the
     /// previous results when the query is blank.
-    func search(_ query: String) async {
+    ///
+    /// The search is confined to where the host says the place is: the chosen
+    /// area first, then the whole country. Unconfined, MapKit searches the world
+    /// and answers an Arabic compound name with a lookalike on another continent
+    /// ("بورتو جولف" came back as a street in Brazil).
+    func search(_ query: String, region: String?, country: String?) async {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             results = []
@@ -71,28 +76,89 @@ final class LocationSearchManager: NSObject, ObservableObject {
         isSearching = true
         defer { isSearching = false }
 
-        let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = trimmed
-        // Result types: address-style places + points of interest.
-        request.resultTypes = [.address, .pointOfInterest]
-
+        let scope = Self.searchBoxes(region: region, country: country)
         do {
-            let response = try await MKLocalSearch(request: request).start()
-            let mapped = response.mapItems.prefix(8).map { PlaceResult($0) }
-            if mapped.isEmpty {
-                results = []
+            // The area leads the list, but the country is always searched too: the
+            // area chip may be wrong, or its box may only hold weaker matches.
+            async let countryMatches = Self.places(matching: trimmed, in: scope.country)
+            var matches: [PlaceResult] = []
+            if let area = scope.area {
+                matches = Array(((try? await Self.places(matching: trimmed, in: area)) ?? []).prefix(5))
+            }
+            do {
+                matches += try await countryMatches
+            } catch {
+                // The area's own matches are still worth showing.
+                if matches.isEmpty { throw error }
+            }
+
+            var seen = Set<String>()
+            results = Array(matches.filter { seen.insert($0.dedupeKey).inserted }.prefix(8))
+            if results.isEmpty {
                 errorMessage = "No place found for \u{201C}\(trimmed)\u{201D}. Try a more specific address."
-            } else {
-                results = Array(mapped)
             }
         } catch {
-            // MKLocalSearch throws `MKError.placemarkNotFound` for an empty match.
             results = []
-            if (error as? MKError)?.code == .placemarkNotFound {
-                errorMessage = "No place found for \u{201C}\(trimmed)\u{201D}. Try a more specific address."
-            } else {
-                errorMessage = "Search failed. Check your connection and try again."
+            errorMessage = "Search failed. Check your connection and try again."
+        }
+    }
+
+    /// The North Coast resort strip, west of Alexandria. `ListingGeoPolicy`'s box
+    /// is wider because it judges pins generously; searching that one lets
+    /// Alexandria's streets outrank the compounds ("مراسي", "بورتو مارينا").
+    private static let northCoastSearchBox = ListingGeoPolicy.GeoBox(
+        south: 30.45, west: 27.0, north: 31.45, east: 29.8
+    )
+
+    /// Where to look. `area` is nil when the area has no box (or was typed), and
+    /// `country` is nil, meaning worldwide, for a country we have no box for.
+    /// The curated areas are all in Egypt, so another country ignores the chip.
+    private static func searchBoxes(
+        region: String?, country: String?
+    ) -> (area: ListingGeoPolicy.GeoBox?, country: ListingGeoPolicy.GeoBox?) {
+        let typed = (country ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = typed.isEmpty ? "Egypt" : ListingGeoPolicy.canonicalCountry(typed)
+        let area = name == "Egypt"
+            ? ListingGeoPolicy.canonicalRegion(region).flatMap {
+                $0 == "North Coast" ? northCoastSearchBox : ListingGeoPolicy.regionBoxes[$0]
             }
+            : nil
+        return (area, name.flatMap { ListingGeoPolicy.countryBoxes[$0] })
+    }
+
+    /// One `MKLocalSearch`, limited to `box` when there is one. An empty match is
+    /// an empty array; only a real failure throws.
+    private static func places(
+        matching query: String, in box: ListingGeoPolicy.GeoBox?
+    ) async throws -> [PlaceResult] {
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = query
+        // Result types: address-style places + points of interest.
+        request.resultTypes = [.address, .pointOfInterest]
+        if let box {
+            request.region = MKCoordinateRegion(
+                center: CLLocationCoordinate2D(
+                    latitude: (box.south + box.north) / 2,
+                    longitude: (box.west + box.east) / 2
+                ),
+                span: MKCoordinateSpan(
+                    latitudeDelta: box.north - box.south,
+                    longitudeDelta: box.east - box.west
+                )
+            )
+            // On its own `region` is only a hint, and MapKit ignores it freely.
+            if #available(iOS 18.0, *) {
+                request.regionPriority = .required
+            }
+        }
+
+        do {
+            let found = try await MKLocalSearch(request: request).start().mapItems.map { PlaceResult($0) }
+            // iOS 17 has no `.required`, so drop whatever landed outside the box.
+            guard let box else { return found }
+            return found.filter { box.contains($0.coordinate) }
+        } catch let error as MKError where error.code == .placemarkNotFound {
+            return []
         }
     }
 
@@ -166,6 +232,11 @@ struct PlaceResult: Identifiable {
     let address: String
     /// Country for the form's "Country" field.
     let country: String
+
+    /// Same name at the same spot (about 10 m): one place found by two searches.
+    var dedupeKey: String {
+        String(format: "%.4f,%.4f|", coordinate.latitude, coordinate.longitude) + title
+    }
 
     init(_ mapItem: MKMapItem) {
         let placemark = mapItem.placemark

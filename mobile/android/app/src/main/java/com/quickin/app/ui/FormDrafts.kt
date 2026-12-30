@@ -76,6 +76,9 @@ class ListingDraft {
     /** Per-month nightly overrides keyed by month "1".."12"; blank months are dropped on create. */
     val monthlyPrices = mutableStateMapOf<String, String>()
 
+    /** Per-month weekend rates, keyed the same way. */
+    val monthlyWeekendPrices = mutableStateMapOf<String, String>()
+
     val maxGuests: MutableState<String> = mutableStateOf(DEFAULT_MAX_GUESTS)
     val bedrooms: MutableState<String> = mutableStateOf(DEFAULT_COUNT)
     val beds: MutableState<String> = mutableStateOf(DEFAULT_COUNT)
@@ -129,6 +132,7 @@ class ListingDraft {
             weekendPrice.value.isEmpty() &&
             weekendDays.toList() == WeekendSchedule.defaultDays &&
             monthlyPrices.isEmpty() &&
+            monthlyWeekendPrices.isEmpty() &&
             maxGuests.value == DEFAULT_MAX_GUESTS &&
             bedrooms.value == DEFAULT_COUNT &&
             beds.value == DEFAULT_COUNT &&
@@ -159,6 +163,7 @@ class ListingDraft {
         weekendDays.clear()
         weekendDays.addAll(WeekendSchedule.defaultDays)
         monthlyPrices.clear()
+        monthlyWeekendPrices.clear()
         maxGuests.value = DEFAULT_MAX_GUESTS
         bedrooms.value = DEFAULT_COUNT
         beds.value = DEFAULT_COUNT

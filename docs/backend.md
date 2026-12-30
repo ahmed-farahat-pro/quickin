@@ -104,7 +104,7 @@ because the mobile apps and the web both call cross-origin.
 | Route | Method | Purpose |
 |---|---|---|
 | `local/bookings` | GET / POST | GET signed-in guest's bookings; POST create a booking (seasonal pricing, clash check). |
-| `local/bookings/[id]` | GET / PATCH | GET one reservation; PATCH host confirm/reject or set host notes. |
+| `local/bookings/[id]` | GET / PATCH | GET one reservation; PATCH host confirm/reject a pending request, cancel an accepted one until its payment is confirmed, or set host notes. |
 | `local/bookings/[id]/pay` | POST | MOCK checkout — adds service fee + payment-method adjustment, marks paid/confirmed. |
 | `local/bookings/[id]/cancel` | GET / POST | GET cancellation quote (mock refund per policy); POST cancel. |
 | `local/bookings/[id]/messages` | GET / POST | Per-booking chat (guest/host/admin). POST is phone-number blocked via contentguard. |

@@ -324,8 +324,12 @@ class HostViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Confirms or rejects a pending request. [action] must be "confirm" or "reject"
-     * (the PATCH body's `status`). Updates the row in place on success.
+     * Confirms or rejects a pending request, or cancels an accepted one that isn't paid yet.
+     * [action] must be "confirm", "reject" or "cancel" (the PATCH body's `status`).
+     *
+     * Re-reads the whole list on success: accepting or cancelling one reservation changes which
+     * of the OTHER requests for those nights can be accepted. If that read fails, the changed
+     * row is updated in place.
      */
     fun act(bookingId: String, action: String) {
         if (_bookings.value.actingOn != null) return
@@ -341,10 +345,15 @@ class HostViewModel(application: Application) : AndroidViewModel(application) {
                 val merged = _bookings.value.bookings.map {
                     if (it.id == updated.id) updated.copy(guestName = updated.guestName ?: it.guestName) else it
                 }
+                val fresh = runCatching { BookingService.fetchHostBookings(token) }.getOrNull()
                 _bookings.value = _bookings.value.copy(
-                    bookings = merged,
+                    bookings = fresh ?: merged,
                     actingOn = null,
-                    actionMessage = if (action == "confirm") "Reservation confirmed" else "Reservation rejected"
+                    actionMessage = when (action) {
+                        "confirm" -> "Reservation confirmed"
+                        "cancel" -> "Reservation cancelled"
+                        else -> "Reservation rejected"
+                    }
                 )
             } catch (e: Exception) {
                 _bookings.value = _bookings.value.copy(
@@ -421,6 +430,7 @@ class HostViewModel(application: Application) : AndroidViewModel(application) {
         weekendPrice: String = "",
         weekendDays: Collection<Int> = WeekendSchedule.defaultDays,
         monthlyPrices: Map<String, Double> = emptyMap(),
+        monthlyWeekendPrices: Map<String, Double> = emptyMap(),
         checkInTime: String = CheckTimes.DEFAULT_CHECK_IN,
         checkOutTime: String = CheckTimes.DEFAULT_CHECK_OUT
     ) {
@@ -446,7 +456,7 @@ class HostViewModel(application: Application) : AndroidViewModel(application) {
         // The seasonal rates and the days the weekend rate applies to, judged as one thing — the
         // API refuses a zero rate, a zero month, the whole week and a rate with no day left lit,
         // so the host is told here rather than by a 400 after the form has been filled in.
-        seasonalProblem(weekendPrice, weekendDays, monthlyPrices)?.let {
+        seasonalProblem(weekendPrice, weekendDays, monthlyPrices, monthlyWeekendPrices)?.let {
             _create.value = CreateListingUiState(error = it)
             return
         }
@@ -482,6 +492,7 @@ class HostViewModel(application: Application) : AndroidViewModel(application) {
                     weekendPrice = ListingPricingRules.checkPrice(weekendPrice).getOrNull(),
                     weekendDays = weekendDays,
                     monthlyPrices = monthlyPrices.filterValues { it > 0.0 },
+                    monthlyWeekendPrices = monthlyWeekendPrices.filterValues { it > 0.0 },
                     checkInTime = checkInTime,
                     checkOutTime = checkOutTime
                 )
@@ -558,6 +569,7 @@ class HostViewModel(application: Application) : AndroidViewModel(application) {
         weekendPrice: String,
         weekendDays: Collection<Int>,
         monthlyPrices: Map<String, Double>,
+        monthlyWeekendPrices: Map<String, Double>,
         images: List<String>?,
         ownershipDoc: String?,
         /** "HH:MM", or null to leave the stored time alone. */
@@ -586,7 +598,7 @@ class HostViewModel(application: Application) : AndroidViewModel(application) {
             _edit.value = EditListingUiState(listingId = listingId, error = it)
             return
         }
-        seasonalProblem(weekendPrice, weekendDays, monthlyPrices)?.let {
+        seasonalProblem(weekendPrice, weekendDays, monthlyPrices, monthlyWeekendPrices)?.let {
             _edit.value = EditListingUiState(listingId = listingId, error = it)
             return
         }
@@ -633,6 +645,7 @@ class HostViewModel(application: Application) : AndroidViewModel(application) {
                     weekendPrice = ListingPricingRules.checkPrice(weekendPrice).getOrNull(),
                     weekendDays = weekendDays,
                     monthlyPrices = monthlyPrices.filterValues { it > 0.0 },
+                    monthlyWeekendPrices = monthlyWeekendPrices.filterValues { it > 0.0 },
                     images = images,
                     ownershipDoc = ownershipDoc,
                     checkInTime = checkInTime,
@@ -810,14 +823,17 @@ class HostViewModel(application: Application) : AndroidViewModel(application) {
     private fun seasonalProblem(
         weekendPrice: String,
         weekendDays: Collection<Int>,
-        monthlyPrices: Map<String, Double> = emptyMap()
+        monthlyPrices: Map<String, Double> = emptyMap(),
+        monthlyWeekendPrices: Map<String, Double> = emptyMap()
     ): String? {
         ListingPricingRules.problemWith(weekendPrice)?.let { return weekendPriceProblemMessage(it) }
         val rate = ListingPricingRules.checkPrice(weekendPrice).getOrNull()
         // The months arrive already parsed, so a zero here is a caller that skipped its own gate.
         monthlyPrices.entries.sortedBy { it.key.toIntOrNull() ?: 0 }.firstOrNull { it.value <= 0.0 }
             ?.let { return "The rate for month ${it.key} must be greater than 0, or leave it empty." }
-        val err = WeekendSchedule.resolve(rate, weekendDays).exceptionOrNull() ?: return null
+        val err = WeekendSchedule.resolve(
+            ListingPricingRules.anyWeekendRate(rate, monthlyWeekendPrices), weekendDays
+        ).exceptionOrNull() ?: return null
         return weekendProblemMessage((err as WeekendDaysException).problem)
     }
 

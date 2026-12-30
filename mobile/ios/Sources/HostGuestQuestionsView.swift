@@ -167,7 +167,7 @@ struct HostGuestQuestionsView: View {
 
 // MARK: - Dashboard entry
 
-/// The host dashboard card into `HostGuestQuestionsView`, with the unanswered
+/// The host dashboard tile into `HostGuestQuestionsView`, with the unanswered
 /// count as a badge. Reloads the count every time the dashboard reappears so
 /// it drops after the host answers.
 struct HostGuestQuestionsEntry: View {
@@ -178,38 +178,17 @@ struct HostGuestQuestionsEntry: View {
         NavigationLink {
             HostGuestQuestionsView()
         } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "bubble.left.and.text.bubble.right.fill")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(Color.qkBurgundy)
-                    .frame(width: 24)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(loc.t("hostQuestions.title"))
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color.qkInk)
-                    Text(loc.t("hostQuestions.subtitle"))
-                        .font(.caption)
-                        .foregroundStyle(Color.qkMuted)
-                }
-                Spacer(minLength: 8)
-                if unanswered > 0 {
-                    Text("\(unanswered)")
-                        .font(.caption.weight(.bold).monospacedDigit())
-                        .foregroundStyle(Color.qkCream)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Color.qkBurgundy)
-                        .clipShape(Capsule())
-                        .accessibilityLabel(String(format: loc.t("hostQuestions.unanswered"), "\(unanswered)"))
-                }
-                Image(systemName: "chevron.forward")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color.qkTan4)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 15)
-            .contentShape(Rectangle())
-            .qkCard(cornerRadius: 18)
+            HostQuickActionTile(
+                icon: "bubble.left.and.bubble.right.fill",
+                label: loc.t("hostQuestions.short"),
+                badge: unanswered
+            )
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(loc.t("hostQuestions.title"))
+            .accessibilityValue(
+                unanswered > 0 ? String(format: loc.t("hostQuestions.unanswered"), "\(unanswered)") : ""
+            )
+            .accessibilityHint(loc.t("hostQuestions.subtitle"))
         }
         .buttonStyle(.qkTap)
         .onAppear {

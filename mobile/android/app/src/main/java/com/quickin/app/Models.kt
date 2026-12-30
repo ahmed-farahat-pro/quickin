@@ -176,6 +176,9 @@ data class Listing(
      * resolves the exact total; this just surfaces that seasonal pricing exists.
      */
     val monthlyPrices: Map<String, Double> = emptyMap(),
+    /** Weekend nightly rate per month ("monthly_weekend_prices"), keyed like [monthlyPrices]. Each
+     *  replaces [weekendPrice] in its month. */
+    val monthlyWeekendPrices: Map<String, Double> = emptyMap(),
     /**
      * ISO-8601 timestamp the listing was created, e.g. "2026-07-27T10:28:00Z" (parsed from
      * "created_at"); null when the backend omits the column. Surfaced as the muted
@@ -309,7 +312,8 @@ data class Listing(
      * per-month override. Drives the "Weekend & seasonal rates apply" note on the detail screen.
      */
     val hasSeasonalPricing: Boolean
-        get() = (weekendPrice != null && weekendPrice > 0.0) || monthlyPrices.isNotEmpty()
+        get() = (weekendPrice != null && weekendPrice > 0.0) || monthlyPrices.isNotEmpty() ||
+            monthlyWeekendPrices.isNotEmpty()
 }
 
 /**
@@ -1236,7 +1240,17 @@ data class HostBooking(
      * Percent of the total refunded on cancel (0–100); null when never cancelled. Splits the
      * Cancelled chip into Cancelled / Refunded / Partially refunded.
      */
-    val refundPercent: Int? = null
+    val refundPercent: Int? = null,
+    /**
+     * Pending, but the host already accepted another guest for overlapping nights, so confirming
+     * is refused until that reservation is cancelled. False on an older backend.
+     */
+    val acceptBlocked: Boolean = false,
+    /**
+     * Accepted and not yet paid, so the host may still call it off. Decided by the server; false
+     * on an older backend, which can't do it.
+     */
+    val hostCanCancel: Boolean = false
 ) {
     val totalText: String
         get() = "EGP " + totalPrice.toInt()

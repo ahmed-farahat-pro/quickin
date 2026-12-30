@@ -825,6 +825,9 @@
     <string name="pricing_month_price_not_a_number">The %1$s rate must be a number. Leave it empty to use your normal price per night.</string>
     <string name="pricing_monthly_prices">Per-month nightly prices</string>
     <string name="pricing_monthly_prices_intro">Set a nightly rate for specific months. Empty months use your base price.</string>
+    <string name="pricing_month_weekend">Weekend</string>
+    <string name="pricing_month_weekend_hint">You can also set a weekend price for each month. Leave it empty and that month uses your weekend price above.</string>
+    <string name="pricing_month_weekend_invalid">The %1$s weekend rate must be a number more than zero. Leave it empty to use your usual weekend price.</string>
     <string name="pricing_seasonal_note">Weekend &amp; seasonal rates apply</string>
     <string name="pricing_per_night_avg">%1$s avg / night</string>
     <string name="pricing_nights">%1$s × %2$d night(s)</string>
@@ -1144,6 +1147,12 @@
          guest's account has been deleted, so the row never renders nameless. -->
     <string name="host_booking_guest_fallback">Guest</string>
     <string name="host_booking_guest_phone">Guest phone</string>
+    <string name="host_action_confirm_body">The guest will be notified and the dates will be held for them. You can still cancel until their payment is confirmed. Other requests for these dates stay pending until then.</string>
+    <string name="host_action_cancel">Cancel reservation</string>
+    <string name="host_action_cancel_title">Cancel this reservation?</string>
+    <string name="host_action_cancel_body">The guest will be told, and the dates will be free so you can accept another request. If they already sent a transfer, Quick In will refund it. This can’t be undone.</string>
+    <string name="host_action_cancel_keep">Keep reservation</string>
+    <string name="host_booking_accept_blocked">You already accepted another guest for these dates. Cancel that reservation to accept this one.</string>
 
     <!-- Guest reservation status filter (Bookings). "All" reuses filter_all. -->
     <string name="reservation_filter_pending">Pending approval</string>

@@ -704,6 +704,9 @@
     <string name="pricing_month_price_not_a_number">Le tarif de %1$s doit être un nombre. Laissez-le vide pour utiliser votre prix par nuit habituel.</string>
     <string name="pricing_monthly_prices">Prix par nuit selon le mois</string>
     <string name="pricing_monthly_prices_intro">Définissez un tarif par nuit pour des mois précis. Les mois vides utilisent votre prix de base.</string>
+    <string name="pricing_month_weekend">Week-end</string>
+    <string name="pricing_month_weekend_hint">Vous pouvez aussi fixer un prix du week-end pour chaque mois. Laissé vide, le mois utilise votre prix du week-end ci-dessus.</string>
+    <string name="pricing_month_weekend_invalid">Le tarif du week-end pour %1$s doit être un nombre supérieur à zéro. Laissez-le vide pour utiliser votre prix du week-end habituel.</string>
     <string name="pricing_seasonal_note">Les tarifs week-end &amp;amp; saisonniers s\'appliquent</string>
     <string name="pricing_per_night_avg">%1$s en moy. / nuit</string>
     <string name="pricing_nights">%1$s × %2$d nuit(s)</string>
@@ -1021,6 +1024,12 @@
     <string name="host_booking_filter_empty_filtered">Aucune réservation dans ce statut.</string>
     <string name="host_booking_guest_fallback">Voyageur</string>
     <string name="host_booking_guest_phone">Téléphone du voyageur</string>
+    <string name="host_action_confirm_body">Le voyageur sera prévenu et les dates lui seront réservées. Vous pouvez encore annuler tant que son paiement n’est pas confirmé. Les autres demandes pour ces dates restent en attente jusque-là.</string>
+    <string name="host_action_cancel">Annuler la réservation</string>
+    <string name="host_action_cancel_title">Annuler cette réservation ?</string>
+    <string name="host_action_cancel_body">Le voyageur sera prévenu et les dates seront libérées pour que vous puissiez accepter une autre demande. S’il a déjà envoyé un virement, Quick In le remboursera. Cette action est irréversible.</string>
+    <string name="host_action_cancel_keep">Garder la réservation</string>
+    <string name="host_booking_accept_blocked">Vous avez déjà accepté un autre voyageur pour ces dates. Annulez cette réservation pour accepter cette demande.</string>
 
     <!-- Filtre de statut des réservations du voyageur -->
     <string name="reservation_filter_pending">En attente d\'approbation</string>

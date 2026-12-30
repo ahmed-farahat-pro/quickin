@@ -122,6 +122,10 @@ var everyMonth: [String: String] = [:]
 for month in 1...12 { everyMonth[String(month)] = String(month * 100) }
 check(monthsOf(everyMonth)?.count == 12, "every month of the year is reachable")
 
+check(ListingPricingRules.anyWeekendRate(1500, [:]) == 1500, "the flat weekend rate is a weekend rate")
+check(ListingPricingRules.anyWeekendRate(nil, ["8": 6000]) == 6000, "so is one month's weekend rate alone")
+check(ListingPricingRules.anyWeekendRate(nil, [:]) == nil, "and with neither there is none")
+
 // ---------------------------------------------------------------------------
 print("…and the pair with the day rule")
 // ---------------------------------------------------------------------------

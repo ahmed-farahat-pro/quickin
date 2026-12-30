@@ -119,6 +119,7 @@ fun EditListingScreen(
         propertyType: String, amenities: List<String>, lat: Double?, lng: Double?,
         cancellationPolicy: String, weeklyDiscount: String, monthlyDiscount: String,
         weekendPrice: String, weekendDays: List<Int>, monthlyPrices: Map<String, Double>,
+        monthlyWeekendPrices: Map<String, Double>,
         images: List<String>?, ownershipDoc: String?,
         /** "HH:MM", or null when unchanged (the stored time is then left alone). */
         checkInTime: String?, checkOutTime: String?
@@ -207,6 +208,9 @@ fun EditListingScreen(
     }
     val monthlyPrices = remember(listing.id) {
         mutableStateMapOf<String, String>().apply { putAll(seed.monthlyPrices) }
+    }
+    val monthlyWeekendPrices = remember(listing.id) {
+        mutableStateMapOf<String, String>().apply { putAll(seed.monthlyWeekendPrices) }
     }
     // The photo set in display order — index 0 is the cover. Every photo action (add / remove /
     // move / set cover) edits this list only; it reaches the backend as the `images` replacement
@@ -310,6 +314,7 @@ fun EditListingScreen(
         weekendPrice != seed.weekendPrice ||
         WeekendSchedule.normalize(weekendDays) != seed.weekendDays ||
         monthlyPricesAsDoubles(monthlyPrices) != monthlyPricesAsDoubles(seed.monthlyPrices) ||
+        monthlyPricesAsDoubles(monthlyWeekendPrices) != monthlyPricesAsDoubles(seed.monthlyWeekendPrices) ||
         selectedAmenities.toSet() != seed.amenities.toSet() ||
         cancellationPolicy != seed.cancellationPolicy ||
         checkInTime != seed.checkInTime ||
@@ -332,6 +337,7 @@ fun EditListingScreen(
     // @Composable and so cannot be called from inside a `let`.
     val weekendRateProblem = ListingPricingRules.problemWith(weekendPrice)
     val badMonthRate: MonthPriceException? = ListingPricingRules.failingMonth(monthlyPrices)
+    val badWeekendMonth: MonthPriceException? = ListingPricingRules.failingMonth(monthlyWeekendPrices)
     val blocker: String? = when {
         // `isBlank()` was the whole title rule here, so an edit could rename a live listing to
         // `@@@@@` and only learn otherwise from the API's 400 after Save. Same policy the create
@@ -358,6 +364,9 @@ fun EditListingScreen(
         weekendRateProblem != null -> stringResource(weekendPriceProblemRes(weekendRateProblem))
         badMonthRate != null -> stringResource(
             monthPriceProblemRes(badMonthRate.problem), stringResource(monthNameRes(badMonthRate.month))
+        )
+        badWeekendMonth != null -> stringResource(
+            R.string.pricing_month_weekend_invalid, stringResource(monthNameRes(badWeekendMonth.month))
         )
         // Bedrooms, beds, bathrooms and guests, floored at 1 and capped from above — bedrooms by
         // what the chosen property type allows. A listing published before either rule opens here
@@ -477,6 +486,11 @@ fun EditListingScreen(
                     monthlyPrices = monthlyPrices,
                     onMonthlyPrice = { month, value ->
                         if (value.isBlank()) monthlyPrices.remove(key = month) else monthlyPrices[month] = value
+                    },
+                    monthlyWeekendPrices = monthlyWeekendPrices,
+                    onMonthlyWeekendPrice = { month, value ->
+                        if (value.isBlank()) monthlyWeekendPrices.remove(key = month)
+                        else monthlyWeekendPrices[month] = value
                     },
                     commission = commission,
                     photos = photos,
@@ -613,6 +627,7 @@ fun EditListingScreen(
                             cancellationPolicy, weeklyDiscount, monthlyDiscount,
                             weekendPrice, WeekendSchedule.normalize(weekendDays),
                             monthlyPricesAsDoubles(monthlyPrices),
+                            monthlyPricesAsDoubles(monthlyWeekendPrices),
                             // null leaves the listing's photos untouched.
                             if (photosChanged) photos.toList() else null,
                             ownershipDoc,
@@ -802,6 +817,7 @@ private data class ListingFormSeed(
     /** Which weekdays the weekend rate is charged on (`0`=Sun … `6`=Sat). */
     val weekendDays: List<Int>,
     val monthlyPrices: Map<String, String>,
+    val monthlyWeekendPrices: Map<String, String>,
     val photos: List<String>,
     val amenities: List<String>,
     val cancellationPolicy: String,
@@ -847,6 +863,9 @@ private data class ListingFormSeed(
             // dirty check compares against, so merely opening the editor is not an edit.
             weekendDays = WeekendSchedule.effective(listing.weekendDays),
             monthlyPrices = listing.monthlyPrices
+                .filterValues { it > 0.0 }
+                .mapValues { (_, v) -> v.toInt().toString() },
+            monthlyWeekendPrices = listing.monthlyWeekendPrices
                 .filterValues { it > 0.0 }
                 .mapValues { (_, v) -> v.toInt().toString() },
             photos = listing.sortedImageUrls,

@@ -106,6 +106,15 @@ enum ListingPricingRules {
         return .success(out)
     }
 
+    /// Any one weekend rate the host charges, or nil when there is none: what
+    /// `WeekendSchedule.resolve` needs as its price, since the days matter as soon
+    /// as EITHER the flat rate or a single month's weekend rate is set. Twin of
+    /// `anyWeekendRate` in `listing-pricing-core.ts`.
+    static func anyWeekendRate(_ flat: Double?, _ months: [String: Double]) -> Double? {
+        if let flat, flat > 0 { return flat }
+        return months.values.first { $0 > 0 }
+    }
+
     /// Which month, if any, the host has to fix right now — the question the
     /// month rows ask themselves as they render, so a bad field is marked where
     /// it is rather than only when Save is pressed.

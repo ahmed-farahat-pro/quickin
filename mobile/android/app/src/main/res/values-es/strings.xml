@@ -704,6 +704,9 @@
     <string name="pricing_month_price_not_a_number">La tarifa de %1$s debe ser un número. Déjala vacía para usar tu precio por noche habitual.</string>
     <string name="pricing_monthly_prices">Precios por noche según el mes</string>
     <string name="pricing_monthly_prices_intro">Establece una tarifa por noche para meses concretos. Los meses vacíos usan tu precio base.</string>
+    <string name="pricing_month_weekend">Fin de semana</string>
+    <string name="pricing_month_weekend_hint">También puedes fijar un precio de fin de semana para cada mes. Si lo dejas vacío, ese mes usa tu precio de fin de semana de arriba.</string>
+    <string name="pricing_month_weekend_invalid">La tarifa de fin de semana de %1$s debe ser un número mayor que cero. Déjala vacía para usar tu precio de fin de semana habitual.</string>
     <string name="pricing_seasonal_note">Se aplican tarifas de fin de semana &amp;amp; de temporada</string>
     <string name="pricing_per_night_avg">%1$s prom. / noche</string>
     <string name="pricing_nights">%1$s × %2$d noche(s)</string>
@@ -1021,6 +1024,12 @@
     <string name="host_booking_filter_empty_filtered">No hay reservas en este estado.</string>
     <string name="host_booking_guest_fallback">Huésped</string>
     <string name="host_booking_guest_phone">Teléfono del huésped</string>
+    <string name="host_action_confirm_body">Se avisará al huésped y las fechas quedarán reservadas para él. Podrás cancelar hasta que se confirme su pago. Las demás solicitudes para estas fechas seguirán pendientes hasta entonces.</string>
+    <string name="host_action_cancel">Cancelar reserva</string>
+    <string name="host_action_cancel_title">¿Cancelar esta reserva?</string>
+    <string name="host_action_cancel_body">Se avisará al huésped y las fechas quedarán libres para que puedas aceptar otra solicitud. Si ya envió una transferencia, Quick In se la reembolsará. Esta acción no se puede deshacer.</string>
+    <string name="host_action_cancel_keep">Mantener la reserva</string>
+    <string name="host_booking_accept_blocked">Ya aceptaste a otro huésped para estas fechas. Cancela esa reserva para aceptar esta.</string>
 
     <!-- Filtro de estado de las reservas del huésped -->
     <string name="reservation_filter_pending">Pendiente de aprobación</string>

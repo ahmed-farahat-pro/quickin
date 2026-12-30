@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS listings (
   price_per_night   numeric NOT NULL,
   weekend_price     numeric,                           -- optional per-night price on weekend_days
   weekend_days      smallint[],                        -- which days are "weekend" (0=Sun … 6=Sat)
+  monthly_weekend_prices jsonb NOT NULL DEFAULT '{}'::jsonb, -- weekend price per month, { "1".."12": nightly }
   currency          text DEFAULT 'EGP',
   bedrooms          int DEFAULT 1,
   beds              int DEFAULT 1,

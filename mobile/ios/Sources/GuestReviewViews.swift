@@ -38,14 +38,10 @@ struct ReviewGuestsView: View {
     @StateObject private var model = ReviewableGuestsModel()
 
     var body: some View {
-        ZStack {
-            LinearGradient.qkPageWash.ignoresSafeArea()
-            content
-        }
-        .navigationTitle(loc.t("reviews.reviewGuests"))
-        .navigationBarTitleDisplayMode(.large)
-        .toolbarBackground(Color.qkCream, for: .navigationBar)
-        .task { await model.load() }
+        // The dashboard's "Review guests" tab: title and page background are its.
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .task { await model.load() }
     }
 
     @ViewBuilder

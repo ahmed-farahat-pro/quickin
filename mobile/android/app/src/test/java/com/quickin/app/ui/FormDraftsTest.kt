@@ -76,6 +76,7 @@ class FormDraftsTest {
         draft.weekendPrice.value = "2200"
         draft.weekendDays.add(4)
         draft.monthlyPrices["7"] = "2400"
+        draft.monthlyWeekendPrices["7"] = "3000"
         draft.maxGuests.value = "8"
         draft.bedrooms.value = "3"
         draft.beds.value = "4"

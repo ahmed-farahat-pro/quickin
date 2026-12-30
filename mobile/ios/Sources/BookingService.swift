@@ -487,13 +487,14 @@ struct BookingService {
 
     /// Update a listing's seasonal/variable pricing via
     /// `PATCH /api/local/listings/:id` with
-    /// `{ weekend_price, weekend_days, monthly_prices }` (Bearer host).
+    /// `{ weekend_price, weekend_days, monthly_prices, monthly_weekend_prices }` (Bearer host).
     /// `weekendPrice` is the nightly EGP rate, or `nil` to clear it;
     /// `weekendDays` are the weekdays it is charged on (`0`=Sun … `6`=Sat);
     /// `monthlyPrices` maps month "1".."12" → nightly EGP (only the months the
-    /// host set). Returns the updated `Listing`.
+    /// host set), and `monthlyWeekendPrices` is the same map for weekend nights.
+    /// Returns the updated `Listing`.
     ///
-    /// The days are sent only alongside a real rate, because that is how the
+    /// The days are sent only alongside a real rate (flat or for a month), because that is how the
     /// server judges the pair: clearing the rate clears the days with it, and a
     /// rate with no day lit is refused rather than quietly stored where no night
     /// could ever be charged at it.
@@ -505,7 +506,8 @@ struct BookingService {
         listingID: String,
         weekendPrice: Double?,
         weekendDays: [Int],
-        monthlyPrices: [String: Double]
+        monthlyPrices: [String: Double],
+        monthlyWeekendPrices: [String: Double]
     ) async throws -> Listing {
         guard let token else { throw BookingError.notSignedIn }
 
@@ -519,12 +521,15 @@ struct BookingService {
         var body: [String: Any] = [
             // Keep only positive per-month rates; an empty object clears them all.
             "monthly_prices": monthlyPrices.filter { $0.value > 0 },
+            "monthly_weekend_prices": monthlyWeekendPrices.filter { $0.value > 0 },
         ]
         if let weekendPrice, weekendPrice > 0 {
             body["weekend_price"] = weekendPrice
-            body["weekend_days"] = WeekendSchedule.normalize(weekendDays)
         } else {
             body["weekend_price"] = NSNull()
+        }
+        if ListingPricingRules.anyWeekendRate(weekendPrice, monthlyWeekendPrices) != nil {
+            body["weekend_days"] = WeekendSchedule.normalize(weekendDays)
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 

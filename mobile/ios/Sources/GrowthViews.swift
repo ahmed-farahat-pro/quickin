@@ -260,6 +260,9 @@ struct SeasonalPricingFields: View {
     /// Per-month nightly-rate text, keyed by month "1".."12". A missing/empty
     /// entry means that month uses the base nightly price.
     @Binding var months: [String: String]
+    /// Per-month WEEKEND rate text, keyed the same way. An empty entry means that
+    /// month's weekend nights use `weekend`.
+    @Binding var weekendMonths: [String: String]
 
     @EnvironmentObject private var loc: LocalizationManager
 
@@ -295,7 +298,10 @@ struct SeasonalPricingFields: View {
     /// What is wrong with the day set right now, or nil. Asked of the SAME rule
     /// the API runs, so the host is told here rather than by a 400 on save.
     private var dayProblem: WeekendSchedule.Problem? {
-        if case .failure(let problem) = WeekendSchedule.resolve(price: typedRate, days: Array(weekendDays)) {
+        if case .failure(let problem) = WeekendSchedule.resolve(
+            price: ListingPricingRules.anyWeekendRate(typedRate, Self.displayMonths(weekendMonths)),
+            days: Array(weekendDays)
+        ) {
             return problem
         }
         return nil
@@ -322,9 +328,16 @@ struct SeasonalPricingFields: View {
 
             Divider()
 
-            // Per-month rates — one compact row each.
+            // Per-month rates — the nightly rate, then that month's weekend rate
+            // directly under it, so a weekend cheaper than its weekdays is visible.
+            Text(loc.t("pricing.monthWeekendHint"))
+                .font(.caption)
+                .foregroundStyle(Color.qkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             let symbols = qkShortMonthSymbols(loc)
             let badMonth = monthProblem
+            let badWeekendMonth = ListingPricingRules.failingMonth(weekendMonths)
             ForEach(1...12, id: \.self) { month in
                 let key = String(month)
                 priceField(
@@ -336,6 +349,18 @@ struct SeasonalPricingFields: View {
                     ),
                     error: badMonth?.month == month
                         ? String(format: loc.t(badMonth!.problem.monthKey), symbols[month - 1])
+                        : nil
+                )
+                priceField(
+                    title: "\(symbols[month - 1]) · \(loc.t("pricing.monthWeekend"))",
+                    subtitle: nil,
+                    text: Binding(
+                        get: { weekendMonths[key] ?? "" },
+                        set: { weekendMonths[key] = Self.sanitize($0) }
+                    ),
+                    placeholder: weekend.isEmpty ? "0" : weekend,
+                    error: badWeekendMonth?.month == month
+                        ? String(format: loc.t("pricing.monthWeekend.invalid"), symbols[month - 1])
                         : nil
                 )
                 if month < 12 { Divider() }
@@ -429,9 +454,9 @@ struct SeasonalPricingFields: View {
     /// there are thirteen of these fields and "the rate must be more than zero"
     /// says nothing about which.
     @ViewBuilder
-    private func priceField(title: String, subtitle: String?, text: Binding<String>, error: String?) -> some View {
+    private func priceField(title: String, subtitle: String?, text: Binding<String>, placeholder: String = "0", error: String?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            priceRow(title: title, subtitle: subtitle, text: text, isInvalid: error != nil)
+            priceRow(title: title, subtitle: subtitle, text: text, placeholder: placeholder, isInvalid: error != nil)
             if let error {
                 Text(error)
                     .font(.caption)
@@ -444,7 +469,7 @@ struct SeasonalPricingFields: View {
     }
 
     /// The row itself: label on the left, "EGP [____]" on the right.
-    private func priceRow(title: String, subtitle: String?, text: Binding<String>, isInvalid: Bool) -> some View {
+    private func priceRow(title: String, subtitle: String?, text: Binding<String>, placeholder: String, isInvalid: Bool) -> some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -461,7 +486,7 @@ struct SeasonalPricingFields: View {
                 Text("EGP")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Color.qkMuted)
-                TextField("0", text: text)
+                TextField(placeholder, text: text)
                     .keyboardType(.numberPad)
                     .multilineTextAlignment(.trailing)
                     .font(.body.weight(.semibold).monospacedDigit())
@@ -549,6 +574,7 @@ struct SeasonalPricingEditorView: View {
     @State private var weekend: String
     @State private var weekendDays: Set<Int>
     @State private var months: [String: String]
+    @State private var weekendMonths: [String: String]
     @State private var isSaving = false
     @State private var saved = false
     @State private var errorMessage: String?
@@ -561,6 +587,7 @@ struct SeasonalPricingEditorView: View {
         weekend: String? = nil,
         weekendDays: Set<Int>? = nil,
         months: [String: String]? = nil,
+        weekendMonths: [String: String]? = nil,
         onSaved: @escaping (Listing) -> Void
     ) {
         self.listing = listing
@@ -568,6 +595,7 @@ struct SeasonalPricingEditorView: View {
         _weekend = State(initialValue: weekend ?? listing.weekendPrice.map { String(Int($0.rounded())) } ?? "")
         _weekendDays = State(initialValue: weekendDays ?? SeasonalPricingFields.seedWeekendDays(from: listing))
         _months = State(initialValue: months ?? SeasonalPricingFields.seedMonths(from: listing.monthlyPrices))
+        _weekendMonths = State(initialValue: weekendMonths ?? SeasonalPricingFields.seedMonths(from: listing.monthlyWeekendPrices))
     }
 
     var body: some View {
@@ -581,11 +609,12 @@ struct SeasonalPricingEditorView: View {
                             .foregroundStyle(Color.qkMuted)
                             .fixedSize(horizontal: false, vertical: true)
 
-                        SeasonalPricingFields(weekend: $weekend, weekendDays: $weekendDays, months: $months)
+                        SeasonalPricingFields(weekend: $weekend, weekendDays: $weekendDays, months: $months, weekendMonths: $weekendMonths)
                             .environmentObject(loc)
                             .onChange(of: weekend) { _, _ in saved = false }
                             .onChange(of: weekendDays) { _, _ in saved = false }
                             .onChange(of: months) { _, _ in saved = false }
+                            .onChange(of: weekendMonths) { _, _ in saved = false }
 
                         if let errorMessage {
                             Text(errorMessage)
@@ -649,7 +678,18 @@ struct SeasonalPricingEditorView: View {
             }
             return
         }
-        let schedule = WeekendSchedule.resolve(price: rate, days: Array(weekendDays))
+        let weekendMonthsChecked = ListingPricingRules.checkMonths(weekendMonths)
+        guard case .success(let monthlyWeekendPrices) = weekendMonthsChecked else {
+            if case .failure(let failure) = weekendMonthsChecked {
+                errorMessage = String(format: loc.t("pricing.monthWeekend.invalid"),
+                                      qkShortMonthSymbols(loc)[failure.month - 1])
+            }
+            return
+        }
+        let schedule = WeekendSchedule.resolve(
+            price: ListingPricingRules.anyWeekendRate(rate, monthlyWeekendPrices),
+            days: Array(weekendDays)
+        )
         guard case .success(let days) = schedule else {
             if case .failure(let problem) = schedule {
                 errorMessage = loc.t(problem == .wholeWeek
@@ -663,7 +703,8 @@ struct SeasonalPricingEditorView: View {
                 listingID: listing.id,
                 weekendPrice: rate,
                 weekendDays: days ?? WeekendSchedule.defaultDays,
-                monthlyPrices: monthlyPrices
+                monthlyPrices: monthlyPrices,
+                monthlyWeekendPrices: monthlyWeekendPrices
             )
             saved = true
             onSaved(updated)

@@ -170,6 +170,10 @@ struct Listing: Codable, Identifiable, Hashable {
     /// object keyed by month "1".."12" → nightly EGP. Only the months the host
     /// filled in are present. Defaults to empty `[:]` when the backend omits it.
     let monthlyPrices: [String: Double]
+    /// Weekend nightly rates per month, from `monthly_weekend_prices`, keyed like
+    /// `monthlyPrices`. Each replaces `weekendPrice` in its month. Empty when the
+    /// backend omits it.
+    let monthlyWeekendPrices: [String: Double]
     /// ISO-8601 timestamp the listing was created, from the `created_at` column.
     /// `nil` when the backend omits it (older responses). Drives the
     /// "Listed 27 Jul 2026" line on the host's own listing rows.
@@ -231,6 +235,7 @@ struct Listing: Codable, Identifiable, Hashable {
         case weekendPrice = "weekend_price"
         case weekendDays = "weekend_days"
         case monthlyPrices = "monthly_prices"
+        case monthlyWeekendPrices = "monthly_weekend_prices"
         case createdAt = "created_at"
         case reviewNote = "review_note"
         case isPublished = "is_published"
@@ -290,6 +295,8 @@ struct Listing: Codable, Identifiable, Hashable {
         // Per-month seasonal rates: keep only positive nightly values keyed "1".."12".
         monthlyPrices = (try c.decodeIfPresent([String: Double].self, forKey: .monthlyPrices) ?? [:])
             .filter { $0.value > 0 }
+        monthlyWeekendPrices = (try c.decodeIfPresent([String: Double].self, forKey: .monthlyWeekendPrices) ?? [:])
+            .filter { $0.value > 0 }
         createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
         // Blank and whitespace-only are the same as absent: the server already
         // normalizes them to NULL, and treating "" as a reason here would render an
@@ -321,7 +328,7 @@ struct Listing: Codable, Identifiable, Hashable {
     /// `true` when the host has set any seasonal/variable pricing — a weekend
     /// rate or at least one per-month rate. Drives the "seasonal rates apply"
     /// note near the price on the guest detail screen.
-    var hasSeasonalPricing: Bool { weekendPrice != nil || !monthlyPrices.isEmpty }
+    var hasSeasonalPricing: Bool { weekendPrice != nil || !monthlyPrices.isEmpty || !monthlyWeekendPrices.isEmpty }
 
     /// The strongly-typed cancellation policy (falls back to `.moderate`).
     var policy: CancellationPolicy { CancellationPolicy(raw: cancellationPolicy) }
@@ -721,9 +728,18 @@ struct HostBooking: Codable, Identifiable, Hashable {
     /// cancelled. Splits the Cancelled chip into Cancelled / Refunded /
     /// Partially refunded.
     let refundPercent: Int?
+    /// Pending, but the host already accepted another guest for overlapping
+    /// nights, so confirming is refused until that reservation is cancelled.
+    /// `nil` on an older backend — read as "not blocked".
+    var acceptBlocked: Bool? = nil
+    /// Accepted and not yet paid, so the host may still call it off. Decided by
+    /// the server; `nil` on an older backend, which can't do it — read as "no".
+    var hostCanCancel: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, title, location, guests, status
+        case acceptBlocked = "accept_blocked"
+        case hostCanCancel = "host_can_cancel"
         case guestName = "guest_name"
         case guestPhone = "guest_phone"
         case reservationCode = "reservation_code"

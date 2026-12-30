@@ -558,15 +558,16 @@ object SupabaseService {
         }
         // Per-month nightly overrides — a JSON object { "7": 8500, ... } keyed by month "1".."12".
         // Absent / null → empty. Only positive numeric values are kept.
-        val monthlyPricesObj = if (o.isNull("monthly_prices")) null else o.optJSONObject("monthly_prices")
-        val monthlyPrices = LinkedHashMap<String, Double>()
-        if (monthlyPricesObj != null) {
-            val keys = monthlyPricesObj.keys()
+        fun monthMap(field: String): Map<String, Double> {
+            val out = LinkedHashMap<String, Double>()
+            val obj = (if (o.isNull(field)) null else o.optJSONObject(field)) ?: return out
+            val keys = obj.keys()
             while (keys.hasNext()) {
                 val key = keys.next()
-                val v = monthlyPricesObj.optDouble(key, Double.NaN)
-                if (!v.isNaN() && v > 0.0) monthlyPrices[key] = v
+                val v = obj.optDouble(key, Double.NaN)
+                if (!v.isNaN() && v > 0.0) out[key] = v
             }
+            return out
         }
         // Which weekdays the weekend rate is charged on — a JSON array [5, 6] keyed 0=Sun … 6=Sat,
         // or absent/null when the host never chose. An EMPTY array is read as null rather than as
@@ -619,7 +620,8 @@ object SupabaseService {
             // Seasonal/variable pricing: weekend nightly rate (null when unset) + per-month overrides.
             weekendPrice = o.optDoubleOrNull("weekend_price"),
             weekendDays = weekendDays,
-            monthlyPrices = monthlyPrices,
+            monthlyPrices = monthMap("monthly_prices"),
+            monthlyWeekendPrices = monthMap("monthly_weekend_prices"),
             // When the listing was created (ISO-8601); absent on feeds that don't select the
             // column → null, and the "Listed …" line on the host card simply doesn't render.
             createdAt = o.optStringOrNull("created_at"),

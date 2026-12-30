@@ -148,4 +148,11 @@ class ListingPricingRulesTest {
         assertNull(WeekendSchedule.resolve(0.0, emptySet()).getOrThrow())
         assertEquals(ListingPricingRules.Problem.NOT_POSITIVE, ListingPricingRules.problemWith("0"))
     }
+
+    @Test
+    fun `a month's weekend rate counts as a weekend rate on its own`() {
+        assertEquals(1500.0, ListingPricingRules.anyWeekendRate(1500.0, emptyMap())!!, 0.0)
+        assertEquals(6000.0, ListingPricingRules.anyWeekendRate(null, mapOf("8" to 6000.0))!!, 0.0)
+        assertEquals(null, ListingPricingRules.anyWeekendRate(null, emptyMap()))
+    }
 }

@@ -261,7 +261,13 @@ struct HostReservationsTab: View {
                                 .foregroundStyle(Color.qkMuted)
                                 .padding(.top, 4)
                             ForEach(viewModel.pastRequests) { booking in
-                                HostRequestCard(booking: booking, isUpdating: false, onConfirm: nil, onReject: nil)
+                                HostRequestCard(
+                                    booking: booking,
+                                    isUpdating: viewModel.updatingIDs.contains(booking.id),
+                                    onConfirm: nil,
+                                    onReject: nil,
+                                    onCancel: { Task { await viewModel.update(booking, action: .cancel) } }
+                                )
                             }
                         }
                     }

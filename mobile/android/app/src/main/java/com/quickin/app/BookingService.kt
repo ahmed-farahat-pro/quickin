@@ -804,6 +804,7 @@ object BookingService {
         weekendPrice: Double? = null,
         weekendDays: Collection<Int> = WeekendSchedule.defaultDays,
         monthlyPrices: Map<String, Double> = emptyMap(),
+        monthlyWeekendPrices: Map<String, Double> = emptyMap(),
         /** "HH:MM"; anything unreadable falls back to the 14:00 / 12:00 defaults. */
         checkInTime: String = CheckTimes.DEFAULT_CHECK_IN,
         checkOutTime: String = CheckTimes.DEFAULT_CHECK_OUT
@@ -849,7 +850,7 @@ object BookingService {
             // Seasonal pricing — weekend nightly rate (number|null) + the days it applies to +
             // per-month overrides object. Null is sent explicitly when the host left the weekend
             // field blank.
-            putWeekend(weekendPrice, weekendDays)
+            putWeekend(weekendPrice, weekendDays, monthlyWeekendPrices)
             put("monthly_prices", monthlyPricesJson(monthlyPrices))
         }
 
@@ -953,21 +954,28 @@ object BookingService {
     }
 
     /**
-     * Writes the weekend rung of the ladder into a request body: the rate, and — only alongside a
-     * real rate — the days it is charged on.
+     * Writes the weekend rung of the ladder into a request body: the flat rate, the per-month
+     * weekend rates, and — only alongside a real rate — the days they are charged on.
      *
      * The pair travels together because that is how the server judges it: clearing the rate clears
      * the days with it, and a rate with no day lit is refused rather than quietly stored where no
      * night could ever be charged at it. Sending the rate ALONE is what used to leave every listing
      * on Fri+Sat no matter what the host picked.
      */
-    private fun JSONObject.putWeekend(weekendPrice: Double?, weekendDays: Collection<Int>) {
+    private fun JSONObject.putWeekend(
+        weekendPrice: Double?,
+        weekendDays: Collection<Int>,
+        monthlyWeekendPrices: Map<String, Double>
+    ) {
         if (weekendPrice != null && weekendPrice > 0.0) {
             put("weekend_price", weekendPrice)
-            put("weekend_days", JSONArray().apply { WeekendSchedule.normalize(weekendDays).forEach { put(it) } })
         } else {
             put("weekend_price", JSONObject.NULL)
         }
+        if (ListingPricingRules.anyWeekendRate(weekendPrice, monthlyWeekendPrices) != null) {
+            put("weekend_days", JSONArray().apply { WeekendSchedule.normalize(weekendDays).forEach { put(it) } })
+        }
+        put("monthly_weekend_prices", monthlyPricesJson(monthlyWeekendPrices))
     }
 
     /**
@@ -1053,6 +1061,7 @@ object BookingService {
         weekendPrice: Double?,
         weekendDays: Collection<Int>,
         monthlyPrices: Map<String, Double>,
+        monthlyWeekendPrices: Map<String, Double>,
         images: List<String>?,
         ownershipDoc: String?,
         /** "HH:MM", or null to leave the stored time unchanged. */
@@ -1090,7 +1099,7 @@ object BookingService {
             CheckTimes.normalize(checkOutTime)?.let { put("check_out_time", it) }
             put("weekly_discount", weeklyDiscount.coerceIn(0, 100))
             put("monthly_discount", monthlyDiscount.coerceIn(0, 100))
-            putWeekend(weekendPrice, weekendDays)
+            putWeekend(weekendPrice, weekendDays, monthlyWeekendPrices)
             put("monthly_prices", monthlyPricesJson(monthlyPrices))
         }
 
@@ -1214,9 +1223,10 @@ object BookingService {
     )
 
     /**
-     * Confirms or rejects a pending reservation as the host
-     * (`PATCH /api/local/bookings/:id {status:"confirm"|"reject"}`).
-     * Returns the updated [HostBooking]. Throws [HttpError] (401 / 403 / 400).
+     * Confirms or rejects a pending reservation as the host, or cancels one already accepted
+     * (`PATCH /api/local/bookings/:id {status:"confirm"|"reject"|"cancel"}`).
+     * Returns the updated [HostBooking]. Throws [HttpError] (401 / 403 / 400, and 409 when the
+     * nights are held by another accepted guest or the guest has already paid).
      */
     suspend fun updateBookingStatus(
         token: String,
@@ -1451,7 +1461,9 @@ object BookingService {
         // `refund_percent` is an int column. optInt cannot express "absent", and
         // 0 is a REAL value here (a strict-policy cancellation refunds nothing),
         // so absence is read explicitly rather than defaulted.
-        refundPercent = if (o.isNull("refund_percent")) null else o.optInt("refund_percent")
+        refundPercent = if (o.isNull("refund_percent")) null else o.optInt("refund_percent"),
+        acceptBlocked = o.optBoolean("accept_blocked", false),
+        hostCanCancel = o.optBoolean("host_can_cancel", false)
     )
 
     // ---- Stay guide (host-authored content on a confirmed booking) ------------

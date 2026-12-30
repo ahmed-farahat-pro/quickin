@@ -235,6 +235,7 @@ fun HostScreen(
     onLoadBookings: () -> Unit,
     onConfirm: (String) -> Unit,
     onReject: (String) -> Unit,
+    onCancelBooking: (String) -> Unit,
     onLoadReviewableGuests: () -> Unit = {},
     onSubmitGuestReview: (bookingId: String, rating: Int, comment: String) -> Unit = { _, _, _ -> },
     /** Opens "Earnings & payouts" (`GET /api/local/host/earnings`). Also on Profile -> Hosting. */
@@ -254,6 +255,7 @@ fun HostScreen(
         cancellationPolicy: String, ownershipDoc: String?,
         weeklyDiscount: String, monthlyDiscount: String,
         weekendPrice: String, weekendDays: List<Int>, monthlyPrices: Map<String, Double>,
+        monthlyWeekendPrices: Map<String, Double>,
         checkInTime: String, checkOutTime: String
     ) -> Unit,
     onResetCreate: () -> Unit,
@@ -357,7 +359,8 @@ fun HostScreen(
                     state = bookingsState,
                     onLoad = onLoadBookings,
                     onConfirm = onConfirm,
-                    onReject = onReject
+                    onReject = onReject,
+                    onCancelBooking = onCancelBooking
                 )
                 1 -> ReviewGuestsTab(
                     state = reviewGuestsState,
@@ -1276,7 +1279,9 @@ private fun SeasonalPricingFields(
     weekendDays: Set<Int>,
     onToggleWeekendDay: (Int) -> Unit,
     monthlyPrices: Map<String, String>,
-    onMonthlyPrice: (month: String, value: String) -> Unit
+    onMonthlyPrice: (month: String, value: String) -> Unit,
+    monthlyWeekendPrices: Map<String, String>,
+    onMonthlyWeekendPrice: (month: String, value: String) -> Unit
 ) {
     val monthNames = monthLabels()
     // What is wrong with the weekend rate and with the months, right now — the same rules the API
@@ -1291,6 +1296,11 @@ private fun SeasonalPricingFields(
         monthPriceProblemRes(badMonth.problem), stringResource(monthNameRes(badMonth.month))
     )
     val badMonthKey = badMonth?.month?.toString()
+    val badWeekendMonth = ListingPricingRules.failingMonth(monthlyWeekendPrices)
+    val badWeekendMonthError = if (badWeekendMonth == null) null else stringResource(
+        com.quickin.app.R.string.pricing_month_weekend_invalid, stringResource(monthNameRes(badWeekendMonth.month))
+    )
+    val badWeekendMonthKey = badWeekendMonth?.month?.toString()
     Text(
         stringResource(com.quickin.app.R.string.pricing_seasonal),
         fontWeight = FontWeight.SemiBold,
@@ -1311,7 +1321,9 @@ private fun SeasonalPricingFields(
         error = weekendError
     )
     WeekendDayPicker(
-        weekendPrice = weekendPrice,
+        rate = ListingPricingRules.anyWeekendRate(
+            weekendPrice.toDoubleOrNull(), monthlyPricesAsDoubles(monthlyWeekendPrices)
+        ),
         weekendDays = weekendDays,
         onToggle = onToggleWeekendDay
     )
@@ -1327,20 +1339,31 @@ private fun SeasonalPricingFields(
         color = Muted,
         fontSize = 12.sp
     )
-    // Two months per row keeps the 12-month grid compact.
-    monthNames.chunked(2).forEach { pair ->
+    Text(
+        stringResource(com.quickin.app.R.string.pricing_month_weekend_hint),
+        color = Muted,
+        fontSize = 12.sp
+    )
+    // One month per row: its nightly rate beside its weekend rate, so a weekend cheaper than its
+    // own weekdays is visible at a glance.
+    val weekendLabel = stringResource(com.quickin.app.R.string.pricing_month_weekend)
+    monthNames.forEach { (monthKey, monthName) ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            pair.forEach { (monthKey, monthName) ->
-                MoneyField(
-                    label = monthName,
-                    value = monthlyPrices[monthKey].orEmpty(),
-                    onChange = { onMonthlyPrice(monthKey, it) },
-                    modifier = Modifier.weight(1f),
-                    error = if (badMonthKey == monthKey) badMonthError else null
-                )
-            }
-            // Pad an odd trailing item so the last single field keeps half-width alignment.
-            if (pair.size == 1) Spacer(Modifier.weight(1f))
+            MoneyField(
+                label = monthName,
+                value = monthlyPrices[monthKey].orEmpty(),
+                onChange = { onMonthlyPrice(monthKey, it) },
+                modifier = Modifier.weight(1f),
+                error = if (badMonthKey == monthKey) badMonthError else null
+            )
+            MoneyField(
+                label = "$monthName · $weekendLabel",
+                value = monthlyWeekendPrices[monthKey].orEmpty(),
+                onChange = { onMonthlyWeekendPrice(monthKey, it) },
+                modifier = Modifier.weight(1f),
+                placeholder = weekendPrice,
+                error = if (badWeekendMonthKey == monthKey) badWeekendMonthError else null
+            )
         }
     }
 }
@@ -1357,11 +1380,11 @@ private fun SeasonalPricingFields(
  */
 @Composable
 private fun WeekendDayPicker(
-    weekendPrice: String,
+    /** Any weekend rate, flat or for one month; null when the host charges none. */
+    rate: Double?,
     weekendDays: Set<Int>,
     onToggle: (Int) -> Unit
 ) {
-    val rate = weekendPrice.toDoubleOrNull()?.takeIf { it > 0.0 }
     // One short of the week: the point past which no further pill may be lit.
     val isFullWeek = weekendDays.size >= WeekendSchedule.DAYS_IN_WEEK - 1
     // The same rule the API runs, asked here so the host is told beside the pills rather than by a
@@ -1465,10 +1488,13 @@ private fun MoneyField(
     value: String,
     onChange: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** Shown while the field is empty and focused: the rate that applies instead. */
+    placeholder: String = "",
     error: String? = null
 ) {
     OutlinedTextField(
         value = value,
+        placeholder = if (placeholder.isBlank()) null else ({ Text(placeholder, color = Muted) }),
         onValueChange = { input -> onChange(com.quickin.app.ListingPricingRules.toAsciiPrice(input).filter { it.isDigit() }.take(7)) },
         label = { Text(label, fontSize = 12.sp) },
         singleLine = true,
@@ -1553,6 +1579,7 @@ fun HostReservationsScreen(
     onLoad: () -> Unit,
     onConfirm: (String) -> Unit,
     onReject: (String) -> Unit,
+    onCancelBooking: (String) -> Unit,
     contentPadding: PaddingValues = PaddingValues()
 ) {
     Scaffold(
@@ -1575,7 +1602,8 @@ fun HostReservationsScreen(
                 state = state,
                 onLoad = onLoad,
                 onConfirm = onConfirm,
-                onReject = onReject
+                onReject = onReject,
+                onCancelBooking = onCancelBooking
             )
         }
     }
@@ -1599,6 +1627,7 @@ fun AddListingScreen(
         cancellationPolicy: String, ownershipDoc: String?,
         weeklyDiscount: String, monthlyDiscount: String,
         weekendPrice: String, weekendDays: List<Int>, monthlyPrices: Map<String, Double>,
+        monthlyWeekendPrices: Map<String, Double>,
         checkInTime: String, checkOutTime: String
     ) -> Unit,
     onResetCreate: () -> Unit,
@@ -1663,7 +1692,8 @@ private fun RequestsTab(
     state: HostBookingsUiState,
     onLoad: () -> Unit,
     onConfirm: (String) -> Unit,
-    onReject: (String) -> Unit
+    onReject: (String) -> Unit,
+    onCancelBooking: (String) -> Unit
 ) {
     // Always reload when the tab appears so incoming requests are always fresh.
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -1747,7 +1777,8 @@ private fun RequestsTab(
                                 booking = booking,
                                 isActing = state.actingOn == booking.id,
                                 onConfirm = { onConfirm(booking.id) },
-                                onReject = { onReject(booking.id) }
+                                onReject = { onReject(booking.id) },
+                                onCancel = { onCancelBooking(booking.id) }
                             )
                         }
                     }
@@ -1790,18 +1821,18 @@ private fun HostBookingFilterRow(
 }
 
 /** The decision a host tapped on a request, held until they confirm it. */
-private enum class BookingDecision { CONFIRM, REJECT }
+private enum class BookingDecision { CONFIRM, REJECT, CANCEL }
 
 @Composable
 private fun HostBookingCard(
     booking: HostBooking,
     isActing: Boolean,
     onConfirm: () -> Unit,
-    onReject: () -> Unit
+    onReject: () -> Unit,
+    onCancel: () -> Unit
 ) {
-    // Both outcomes are final for the guest — a confirmed stay holds the dates, a
-    // rejection is announced and cannot be taken back — so neither is sent on a
-    // single tap.
+    // Every outcome is announced to the guest — a confirmed stay holds the dates, a
+    // rejection or cancellation cannot be taken back — so none is sent on a single tap.
     var pendingDecision by remember { mutableStateOf<BookingDecision?>(null) }
 
     BoutiqueCard(
@@ -1906,6 +1937,15 @@ private fun HostBookingCard(
 
             // Confirm / Reject only for pending requests.
             if (booking.isPending) {
+                // Another guest is already accepted for these nights; Reject still works.
+                if (booking.acceptBlocked) {
+                    Text(
+                        stringResource(com.quickin.app.R.string.host_booking_accept_blocked),
+                        color = Muted,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(top = 10.dp)
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedButton(
@@ -1918,7 +1958,7 @@ private fun HostBookingCard(
                     ) { Text("Reject", fontWeight = FontWeight.SemiBold) }
                     Button(
                         onClick = { pendingDecision = BookingDecision.CONFIRM },
-                        enabled = !isActing,
+                        enabled = !isActing && !booking.acceptBlocked,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Burgundy, contentColor = Color.White),
                         modifier = Modifier.weight(1f).height(46.dp)
@@ -1932,28 +1972,50 @@ private fun HostBookingCard(
                 }
             }
 
+            // Accepted but not paid: the host can still call it off and pick someone else.
+            if (booking.hostCanCancel) {
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = { pendingDecision = BookingDecision.CANCEL },
+                    enabled = !isActing,
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ErrorRed),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = ErrorRed),
+                    modifier = Modifier.fillMaxWidth().height(46.dp)
+                ) {
+                    if (isActing) {
+                        CircularProgressIndicator(color = ErrorRed, strokeWidth = 2.dp, modifier = Modifier.height(20.dp))
+                    } else {
+                        Text(stringResource(com.quickin.app.R.string.host_action_cancel), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
         }
     }
 
     val decision = pendingDecision
     if (decision != null) {
-        val rejecting = decision == BookingDecision.REJECT
+        val destructive = decision != BookingDecision.CONFIRM
         AlertDialog(
             onDismissRequest = { pendingDecision = null },
             title = {
                 Text(
-                    if (rejecting) "Reject this reservation?" else "Confirm this reservation?",
+                    when (decision) {
+                        BookingDecision.CONFIRM -> "Confirm this reservation?"
+                        BookingDecision.REJECT -> "Reject this reservation?"
+                        BookingDecision.CANCEL -> stringResource(com.quickin.app.R.string.host_action_cancel_title)
+                    },
                     fontWeight = FontWeight.Bold,
                     color = Ink
                 )
             },
             text = {
                 Text(
-                    if (rejecting) {
-                        "The guest will be told their request was declined. This can\u2019t be undone."
-                    } else {
-                        "The guest will be notified, the dates will be held for them, and you can " +
-                            "no longer reject this request."
+                    when (decision) {
+                        BookingDecision.CONFIRM -> stringResource(com.quickin.app.R.string.host_action_confirm_body)
+                        BookingDecision.REJECT ->
+                            "The guest will be told their request was declined. This can\u2019t be undone."
+                        BookingDecision.CANCEL -> stringResource(com.quickin.app.R.string.host_action_cancel_body)
                     },
                     color = Ink,
                     fontSize = 14.sp
@@ -1962,18 +2024,32 @@ private fun HostBookingCard(
             confirmButton = {
                 TextButton(onClick = {
                     pendingDecision = null
-                    if (rejecting) onReject() else onConfirm()
+                    when (decision) {
+                        BookingDecision.CONFIRM -> onConfirm()
+                        BookingDecision.REJECT -> onReject()
+                        BookingDecision.CANCEL -> onCancel()
+                    }
                 }) {
                     Text(
-                        if (rejecting) "Reject" else "Confirm",
-                        color = if (rejecting) ErrorRed else Burgundy,
+                        when (decision) {
+                            BookingDecision.CONFIRM -> "Confirm"
+                            BookingDecision.REJECT -> "Reject"
+                            BookingDecision.CANCEL -> stringResource(com.quickin.app.R.string.host_action_cancel)
+                        },
+                        color = if (destructive) ErrorRed else Burgundy,
                         fontWeight = FontWeight.Bold
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDecision = null }) {
-                    Text("Cancel", color = Ink)
+                    // "Cancel" beside "Cancel reservation" would read as the same thing.
+                    Text(
+                        if (decision == BookingDecision.CANCEL) {
+                            stringResource(com.quickin.app.R.string.host_action_cancel_keep)
+                        } else "Cancel",
+                        color = Ink
+                    )
                 }
             },
             containerColor = Color.White
@@ -2227,6 +2303,7 @@ private fun AddListingTab(
         cancellationPolicy: String, ownershipDoc: String?,
         weeklyDiscount: String, monthlyDiscount: String,
         weekendPrice: String, weekendDays: List<Int>, monthlyPrices: Map<String, Double>,
+        monthlyWeekendPrices: Map<String, Double>,
         checkInTime: String, checkOutTime: String
     ) -> Unit,
     onReset: () -> Unit,
@@ -2342,6 +2419,7 @@ private fun AddListingTab(
     // weekend, so a host who never opens the picker gets exactly what the screen promised them.
     val weekendDays = draft.weekendDays
     val monthlyPrices = draft.monthlyPrices
+    val monthlyWeekendPrices = draft.monthlyWeekendPrices
     var maxGuests by draft.maxGuests
     var bedrooms by draft.bedrooms
     var beds by draft.beds
@@ -2481,6 +2559,7 @@ private fun AddListingTab(
     // `stringResource` (which is @Composable and so cannot live inside a `let`).
     val weekendRateProblem = ListingPricingRules.problemWith(weekendPrice)
     val badMonthRate: MonthPriceException? = ListingPricingRules.failingMonth(monthlyPrices)
+    val badWeekendMonth: MonthPriceException? = ListingPricingRules.failingMonth(monthlyWeekendPrices)
     val blocker: String? = when (step) {
         // The title is the exception: when the host has typed something that is not a title,
         // StepBasics says so under the field itself, where the offending text is. Repeating it
@@ -2534,6 +2613,10 @@ private fun AddListingTab(
             weekendRateProblem != null -> stringResource(weekendPriceProblemRes(weekendRateProblem))
             badMonthRate != null -> stringResource(
                 monthPriceProblemRes(badMonthRate.problem), stringResource(monthNameRes(badMonthRate.month))
+            )
+            badWeekendMonth != null -> stringResource(
+                com.quickin.app.R.string.pricing_month_weekend_invalid,
+                stringResource(monthNameRes(badWeekendMonth.month))
             )
             photos.isEmpty() -> stringResource(com.quickin.app.R.string.listing_edit_needs_photo)
             else -> null
@@ -2621,6 +2704,11 @@ private fun AddListingTab(
                         onMonthlyPrice = { month, value ->
                             if (value.isBlank()) monthlyPrices.remove(key = month) else monthlyPrices[month] = value
                         },
+                        monthlyWeekendPrices = monthlyWeekendPrices,
+                        onMonthlyWeekendPrice = { month, value ->
+                            if (value.isBlank()) monthlyWeekendPrices.remove(key = month)
+                            else monthlyWeekendPrices[month] = value
+                        },
                         photos = photos,
                         encodingPhotos = encodingPhotos,
                         onAddPhotos = {
@@ -2663,7 +2751,8 @@ private fun AddListingTab(
                         ownershipDocAttached = ownershipDoc != null,
                         weeklyDiscount = weeklyDiscount, monthlyDiscount = monthlyDiscount,
                         weekendPrice = weekendPrice,
-                        monthlyPricesCount = monthlyPricesAsDoubles(monthlyPrices).size
+                        monthlyPricesCount = monthlyPricesAsDoubles(monthlyPrices).size +
+                            monthlyPricesAsDoubles(monthlyWeekendPrices).size
                     )
                 }
 
@@ -2708,6 +2797,7 @@ private fun AddListingTab(
                                 weeklyDiscount, monthlyDiscount,
                                 weekendPrice, WeekendSchedule.normalize(weekendDays),
                                 monthlyPricesAsDoubles(monthlyPrices),
+                                monthlyPricesAsDoubles(monthlyWeekendPrices),
                                 checkInTime, checkOutTime
                             )
                         } else if (canAdvance) {
@@ -3418,6 +3508,7 @@ internal fun StepDetails(
     weekendPrice: String, onWeekendPrice: (String) -> Unit,
     weekendDays: Set<Int>, onToggleWeekendDay: (Int) -> Unit,
     monthlyPrices: Map<String, String>, onMonthlyPrice: (month: String, value: String) -> Unit,
+    monthlyWeekendPrices: Map<String, String>, onMonthlyWeekendPrice: (month: String, value: String) -> Unit,
     photos: List<String>, encodingPhotos: Boolean,
     onAddPhotos: () -> Unit, onRemovePhoto: (Int) -> Unit,
     selectedAmenities: List<String>, onToggleAmenity: (String) -> Unit,
@@ -3550,7 +3641,9 @@ internal fun StepDetails(
         weekendDays = weekendDays,
         onToggleWeekendDay = onToggleWeekendDay,
         monthlyPrices = monthlyPrices,
-        onMonthlyPrice = onMonthlyPrice
+        onMonthlyPrice = onMonthlyPrice,
+        monthlyWeekendPrices = monthlyWeekendPrices,
+        onMonthlyWeekendPrice = onMonthlyWeekendPrice
     )
     GuestPriceHint(weekendPrice, commission)
 

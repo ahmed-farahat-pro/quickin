@@ -52,6 +52,8 @@ struct AvailabilityManagerView: View {
     /// Which weekdays the weekend rate applies to (`0`=Sun … `6`=Sat).
     @State private var weekendDays: Set<Int>
     @State private var monthlyPrices: [String: String]
+    /// The same map for `monthly_weekend_prices`.
+    @State private var monthlyWeekendPrices: [String: String]
     @State private var showingSeasonalEditor = false
 
     init(listing: Listing) {
@@ -62,6 +64,7 @@ struct AvailabilityManagerView: View {
         _weekendPrice = State(initialValue: listing.weekendPrice.map { String(Int($0.rounded())) } ?? "")
         _weekendDays = State(initialValue: SeasonalPricingFields.seedWeekendDays(from: listing))
         _monthlyPrices = State(initialValue: SeasonalPricingFields.seedMonths(from: listing.monthlyPrices))
+        _monthlyWeekendPrices = State(initialValue: SeasonalPricingFields.seedMonths(from: listing.monthlyWeekendPrices))
     }
 
     /// `yyyy-MM-dd`, locale-independent — matches the API exactly.
@@ -137,12 +140,14 @@ struct AvailabilityManagerView: View {
                     listing: listing,
                     weekend: weekendPrice,
                     weekendDays: weekendDays,
-                    months: monthlyPrices
+                    months: monthlyPrices,
+                    weekendMonths: monthlyWeekendPrices
                 ) { updated in
                     // Reflect the saved seasonal rates in the summary row immediately.
                     weekendPrice = updated.weekendPrice.map { String(Int($0.rounded())) } ?? ""
                     weekendDays = SeasonalPricingFields.seedWeekendDays(from: updated)
                     monthlyPrices = SeasonalPricingFields.seedMonths(from: updated.monthlyPrices)
+                    monthlyWeekendPrices = SeasonalPricingFields.seedMonths(from: updated.monthlyWeekendPrices)
                 }
                 .environmentObject(loc)
             }
@@ -291,7 +296,9 @@ struct AvailabilityManagerView: View {
         if let weekend = SeasonalPricingFields.displayRate(weekendPrice) {
             parts.append(String(format: loc.t("pricing.weekendSummary"), CurrencyManager.shared.format(weekend)))
         }
-        let monthCount = SeasonalPricingFields.displayMonths(monthlyPrices).count
+        // A month counts once, whether it has its own nightly rate, weekend rate or both.
+        let monthCount = Set(SeasonalPricingFields.displayMonths(monthlyPrices).keys)
+            .union(SeasonalPricingFields.displayMonths(monthlyWeekendPrices).keys).count
         if monthCount > 0 {
             parts.append(String(format: loc.t("pricing.monthsSummary"), "\(monthCount)"))
         }

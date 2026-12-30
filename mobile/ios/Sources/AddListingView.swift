@@ -323,6 +323,8 @@ struct AddListingView: View {
     @State private var weekendPrice = ""
     @State private var weekendDays: Set<Int> = Set(WeekendSchedule.defaultDays)
     @State private var monthlyPrices: [String: String] = [:]
+    /// Weekend rate per month, sent as `monthly_weekend_prices`.
+    @State private var monthlyWeekendPrices: [String: String] = [:]
 
     /// The ownership / proof document the host attaches in the Details step, as a
     /// `data:image/*;base64,…` or `data:application/pdf;base64,…` URL (sent as
@@ -641,6 +643,7 @@ struct AddListingView: View {
                             weekendPrice: $weekendPrice,
                             weekendDays: $weekendDays,
                             monthlyPrices: $monthlyPrices,
+                            monthlyWeekendPrices: $monthlyWeekendPrices,
                             ownershipDoc: $ownershipDoc,
                             photos: $photos,
                             photoItems: $photoItems,
@@ -995,9 +998,22 @@ struct AddListingView: View {
             }
             return
         }
+        // The weekend rate per month, under the same rule.
+        let weekendMonthsCheck = ListingPricingRules.checkMonths(monthlyWeekendPrices)
+        guard case .success(let checkedWeekendMonths) = weekendMonthsCheck else {
+            if case .failure(let failure) = weekendMonthsCheck {
+                errorMessage = String(format: L.t("pricing.monthWeekend.invalid"),
+                                      qkShortMonthSymbols(LocalizationManager.shared)[failure.month - 1])
+                withAnimation(QKAnim.swap) { step = 3 }
+            }
+            return
+        }
         // The weekend rate and the days it applies to are one field, so the pair
         // is judged together once both halves are known to be well-formed.
-        let schedule = WeekendSchedule.resolve(price: weekendRate, days: Array(weekendDays))
+        let schedule = WeekendSchedule.resolve(
+            price: ListingPricingRules.anyWeekendRate(weekendRate, checkedWeekendMonths),
+            days: Array(weekendDays)
+        )
         guard case .success(let weekendSchedule) = schedule else {
             if case .failure(let problem) = schedule {
                 errorMessage = L.t(problem == .wholeWeek
@@ -1033,6 +1049,7 @@ struct AddListingView: View {
             weekendPrice: weekendRate,
             weekendDays: weekendSchedule ?? WeekendSchedule.defaultDays,
             monthlyPrices: checkedMonths,
+            monthlyWeekendPrices: checkedWeekendMonths,
             ownershipDoc: ownershipDoc,
             lat: coordinate?.latitude,
             lng: coordinate?.longitude
@@ -1571,6 +1588,7 @@ private struct DetailsStep: View {
     @Binding var weekendPrice: String
     @Binding var weekendDays: Set<Int>
     @Binding var monthlyPrices: [String: String]
+    @Binding var monthlyWeekendPrices: [String: String]
     @Binding var ownershipDoc: String
     @Binding var photos: [ListingPhotoDraft]
     @Binding var photoItems: [PhotosPickerItem]
@@ -1688,7 +1706,7 @@ private struct DetailsStep: View {
             .foregroundStyle(Color.qkMuted)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.bottom, -4)
-        SeasonalPricingFields(weekend: $weekendPrice, weekendDays: $weekendDays, months: $monthlyPrices)
+        SeasonalPricingFields(weekend: $weekendPrice, weekendDays: $weekendDays, months: $monthlyPrices, weekendMonths: $monthlyWeekendPrices)
         GuestPriceHint(priceText: weekendPrice, commission: commission)
 
         FieldLabel(L.t("approval.ownershipDoc"))
@@ -2470,6 +2488,7 @@ struct EditListingView: View {
     /// the host set somewhere else.
     @State private var weekendDays: Set<Int>
     @State private var monthlyPriceTexts: [String: String]
+    @State private var monthlyWeekendPriceTexts: [String: String]
     /// Map coordinate; mirrored into `draft.lat` / `draft.lng` on save.
     @State private var coordinate: CLLocationCoordinate2D?
 
@@ -2570,6 +2589,7 @@ struct EditListingView: View {
         _weekendPriceText = State(initialValue: listing.weekendPrice.map { String(Int($0.rounded())) } ?? "")
         _weekendDays = State(initialValue: SeasonalPricingFields.seedWeekendDays(from: listing))
         _monthlyPriceTexts = State(initialValue: SeasonalPricingFields.seedMonths(from: listing.monthlyPrices))
+        _monthlyWeekendPriceTexts = State(initialValue: SeasonalPricingFields.seedMonths(from: listing.monthlyWeekendPrices))
         _coordinate = State(initialValue: listing.coordinate)
 
         let existing = listing.sortedImages.map(ListingPhotoDraft.init)
@@ -2748,6 +2768,7 @@ struct EditListingView: View {
                             weekendPrice: $weekendPriceText,
                             weekendDays: $weekendDays,
                             monthlyPrices: $monthlyPriceTexts,
+                            monthlyWeekendPrices: $monthlyWeekendPriceTexts,
                             ownershipDoc: $draft.ownershipDoc,
                             photos: $photos,
                             photoItems: $photoItems,
@@ -3039,8 +3060,21 @@ struct EditListingView: View {
             }
             return
         }
+        // The weekend rate per month, under the same rule.
+        let weekendMonthsCheck = ListingPricingRules.checkMonths(monthlyWeekendPriceTexts)
+        guard case .success(let checkedWeekendMonths) = weekendMonthsCheck else {
+            if case .failure(let failure) = weekendMonthsCheck {
+                errorMessage = String(format: loc.t("pricing.monthWeekend.invalid"),
+                                      qkShortMonthSymbols(loc)[failure.month - 1])
+                withAnimation(QKAnim.swap) { step = 3 }
+            }
+            return
+        }
         // The rate and the days it applies to are one field, judged as a pair.
-        let schedule = WeekendSchedule.resolve(price: weekendRate, days: Array(weekendDays))
+        let schedule = WeekendSchedule.resolve(
+            price: ListingPricingRules.anyWeekendRate(weekendRate, checkedWeekendMonths),
+            days: Array(weekendDays)
+        )
         guard case .success(let resolvedDays) = schedule else {
             if case .failure(let problem) = schedule {
                 errorMessage = loc.t(problem == .wholeWeek
@@ -3055,6 +3089,7 @@ struct EditListingView: View {
         draft.weekendPrice = weekendRate
         draft.weekendDays = resolvedDays ?? WeekendSchedule.defaultDays
         draft.monthlyPrices = checkedMonths
+        draft.monthlyWeekendPrices = checkedWeekendMonths
         draft.amenities = orderedAmenities
         draft.lat = coordinate?.latitude
         draft.lng = coordinate?.longitude

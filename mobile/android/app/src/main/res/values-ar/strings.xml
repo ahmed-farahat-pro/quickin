@@ -806,6 +806,9 @@
     <string name="pricing_month_price_not_a_number">يجب أن يكون سعر %1$s رقمًا. اتركه فارغًا لاستخدام سعر ليلتك الأساسي.</string>
     <string name="pricing_monthly_prices">أسعار الليلة لكل شهر</string>
     <string name="pricing_monthly_prices_intro">حدّد سعر الليلة لشهور معيّنة. الشهور الفارغة تستخدم سعرك الأساسي.</string>
+    <string name="pricing_month_weekend">نهاية الأسبوع</string>
+    <string name="pricing_month_weekend_hint">يمكنك أيضًا تحديد سعر لنهاية الأسبوع في كل شهر. إذا تركته فارغًا يُحتسب سعر نهاية الأسبوع المحدد بالأعلى.</string>
+    <string name="pricing_month_weekend_invalid">يجب أن يكون سعر نهاية الأسبوع في %1$s رقمًا أكبر من صفر. اتركه فارغًا لاستخدام سعر نهاية الأسبوع المعتاد.</string>
     <string name="pricing_seasonal_note">تُطبَّق أسعار نهاية الأسبوع والمواسم</string>
     <string name="pricing_per_night_avg">%1$s متوسط / الليلة</string>
     <string name="pricing_nights">%1$s × %2$d ليلة</string>
@@ -1132,6 +1135,12 @@
     <string name="host_booking_filter_empty_filtered">لا توجد حجوزات بهذه الحالة.</string>
     <string name="host_booking_guest_fallback">ضيف</string>
     <string name="host_booking_guest_phone">هاتف الضيف</string>
+    <string name="host_action_confirm_body">سيتم إبلاغ الضيف وحجز التواريخ له. يمكنك الإلغاء إلى أن يتم تأكيد دفعته، وتبقى الطلبات الأخرى على هذه التواريخ معلّقة حتى ذلك الحين.</string>
+    <string name="host_action_cancel">إلغاء الحجز</string>
+    <string name="host_action_cancel_title">إلغاء هذا الحجز؟</string>
+    <string name="host_action_cancel_body">سيتم إبلاغ الضيف وستصبح التواريخ متاحة لتتمكن من قبول طلب آخر. إذا كان قد أرسل تحويلًا بالفعل، فستعيد Quick In المبلغ إليه. لا يمكن التراجع عن هذا الإجراء.</string>
+    <string name="host_action_cancel_keep">الإبقاء على الحجز</string>
+    <string name="host_booking_accept_blocked">لقد قبلت ضيفًا آخر لهذه التواريخ. ألغِ ذلك الحجز لتتمكن من قبول هذا الطلب.</string>
 
     <!-- مرشّح حالة حجوزات الضيف -->
     <string name="reservation_filter_pending">في انتظار الموافقة</string>

@@ -65,35 +65,54 @@ final class HostDashboardViewModel: ObservableObject {
     }
 }
 
-/// The host area: "Add listing" entry, reservation requests with Confirm /
-/// Reject, and the host's current listings. Reachable from Profile only when
-/// the signed-in user's role == "host".
+/// The tabs under the dashboard's quick actions, in the Android app's order.
+enum HostDashboardTab: String, CaseIterable, Identifiable {
+    case requests
+    case reviewGuests
+    case addListing
+    case listings
+
+    var id: String { rawValue }
+
+    @MainActor
+    var label: String {
+        switch self {
+        case .requests:     return L.t("host.tab.requests")
+        case .reviewGuests: return L.t("reviews.reviewGuests")
+        case .addListing:   return L.t("host.tab.addListing")
+        case .listings:     return L.t("host.tab.listings")
+        }
+    }
+}
+
+/// The host area, laid out like the Android `HostScreen`: a shelf of quick
+/// actions (Earnings / Analytics / Questions), then a scrolling tab row over
+/// Requests · Review guests · Add listing · Listings. Reachable only when the
+/// signed-in user is a host.
 struct HostDashboardView: View {
+    @EnvironmentObject private var loc: LocalizationManager
     @StateObject private var viewModel = HostDashboardViewModel()
+    @State private var tab: HostDashboardTab = .requests
     @State private var showingAddListing = false
-    /// Which moderation state the "Your listings" section is narrowed to.
-    /// Client-side over the already-loaded rows, so switching is instant.
+    /// Which moderation state the Listings tab is narrowed to. Client-side over
+    /// the already-loaded rows, so switching is instant.
     @State private var listingFilter: HostListingFilter = .all
 
     var body: some View {
-        ZStack {
-            LinearGradient.qkPageWash.ignoresSafeArea()
-            content
+        VStack(spacing: 0) {
+            quickActions
+            HostDashboardTabBar(selection: tab, onSelect: select)
+            tabContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .background(Color.qkPage.ignoresSafeArea())
         .navigationTitle("Host")
-        .navigationBarTitleDisplayMode(.large)
-        .toolbarBackground(Color.qkCream, for: .navigationBar)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    showingAddListing = true
-                } label: {
-                    Image(systemName: "plus")
-                        .accessibilityLabel(L.t("host.addListing"))
-                }
-                .tint(.qkBurgundy)
-            }
-        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Color.qkPage, for: .navigationBar)
+        // The page is cream in every appearance, so the title has to stay dark
+        // when the phone is in Dark Mode.
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarColorScheme(.light, for: .navigationBar)
         .sheet(isPresented: $showingAddListing) {
             AddListingView(onCreated: {
                 Task { await viewModel.load() }
@@ -102,282 +121,154 @@ struct HostDashboardView: View {
         .task { await viewModel.load() }
     }
 
+    /// "Add listing" is an entry, not a destination: the wizard is a sheet, so the
+    /// tab underneath stays selected and is what the host returns to.
+    private func select(_ next: HostDashboardTab) {
+        if next == .addListing {
+            showingAddListing = true
+        } else {
+            tab = next
+        }
+    }
+
     @ViewBuilder
-    private var content: some View {
+    private var tabContent: some View {
+        switch tab {
+        case .requests:                requestsTab
+        case .reviewGuests:            ReviewGuestsView()
+        case .listings, .addListing:   listingsTab
+        }
+    }
+
+    // MARK: - Quick actions
+
+    /// The host screens that live outside the tabs, visible from every tab.
+    private var quickActions: some View {
+        HStack(spacing: 10) {
+            NavigationLink {
+                HostEarningsView()
+            } label: {
+                HostQuickActionTile(icon: "banknote.fill", label: loc.t("money.earnings"), accent: .qkGold)
+            }
+            .buttonStyle(.qkTap)
+            NavigationLink {
+                HostAnalyticsView()
+            } label: {
+                HostQuickActionTile(icon: "chart.line.uptrend.xyaxis", label: loc.t("analytics.title"))
+            }
+            .buttonStyle(.qkTap)
+            HostGuestQuestionsEntry()
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    // MARK: - Requests tab
+
+    @ViewBuilder
+    private var requestsTab: some View {
         if viewModel.isLoading && !viewModel.hasLoaded {
-            ProgressView("Loading your place…")
+            ProgressView(loc.t("host.loadingRequests"))
                 .tint(.qkBurgundy)
                 .foregroundStyle(Color.qkMuted)
         } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    statsPanel
-                    addListingCard
-                    if let error = viewModel.errorMessage {
-                        Text(error)
-                            .font(.footnote)
-                            .foregroundStyle(Color.qkBurgundy)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 12) {
+                    errorLine
+                    if viewModel.requests.isEmpty {
+                        // No reservations at all — a different thing from "nothing in
+                        // this status" below. It gets no chip row, because there is
+                        // nothing to filter and eight empty chips would only be noise.
+                        HostEmptyHint(icon: "tray", text: loc.t("host.requests.empty"))
+                    } else {
+                        HostBookingFilterBar(selection: $viewModel.bookingFilter, bookings: viewModel.requests)
+                            // Chips scroll edge to edge, past the page margin.
+                            .contentMargins(.horizontal, 16, for: .scrollContent)
+                            .padding(.horizontal, -16)
+
+                        if viewModel.filteredRequests.isEmpty {
+                            HostEmptyHint(icon: "line.3.horizontal.decrease.circle", text: viewModel.bookingFilter.emptyMessage)
+                        }
+
+                        ForEach(viewModel.pendingRequests) { booking in
+                            HostRequestCard(
+                                booking: booking,
+                                isUpdating: viewModel.updatingIDs.contains(booking.id),
+                                onConfirm: { Task { await viewModel.update(booking, action: .confirm) } },
+                                onReject: { Task { await viewModel.update(booking, action: .reject) } }
+                            )
+                        }
+                        if !viewModel.pastRequests.isEmpty {
+                            Text(loc.t("common.past"))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.qkMuted)
+                                .padding(.top, 4)
+                            ForEach(viewModel.pastRequests) { booking in
+                                HostRequestCard(
+                                    booking: booking,
+                                    isUpdating: viewModel.updatingIDs.contains(booking.id),
+                                    onConfirm: nil,
+                                    onReject: nil,
+                                    onCancel: { Task { await viewModel.update(booking, action: .cancel) } }
+                                )
+                            }
+                        }
                     }
-                    requestsSection
-                    // Where Messages used to be: guests now ask in public on the
-                    // listing, and the host answers from here.
-                    HostGuestQuestionsEntry()
-                    reviewGuestsCard
-                    analyticsCard
-                    earningsCard
-                    listingsSection
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.top, 12)
                 .padding(.bottom, 32)
             }
             .refreshable { await viewModel.load() }
         }
     }
 
-    // MARK: - Stats panel
+    // MARK: - Listings tab
 
-    /// Burgundy-gradient earnings panel with an eyebrow + three quick stats,
-    /// mirroring the mockup's "This month" hero. Values are derived from what we
-    /// already loaded (listing count + pending requests) so it reads as live.
-    private var statsPanel: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            QKEyebrow(text: L.t("host.stats.thisMonth"), color: Color.qkCream.opacity(0.7))
-            Text("\(viewModel.listings.count)")
-                .font(.system(.largeTitle, design: .serif).weight(.heavy))
-                .foregroundStyle(Color.qkCream)
-            HStack(spacing: 22) {
-                stat(value: "\(viewModel.listings.count)", label: L.t("host.stats.listings"))
-                stat(value: "\(viewModel.pendingRequests.count)", label: L.t("host.stats.pending"))
-                stat(value: "\(viewModel.requests.count)", label: L.t("host.stats.requests"))
+    /// The "Add a listing" button and the status chips stay put; only the cards
+    /// scroll under them.
+    private var listingsTab: some View {
+        VStack(spacing: 0) {
+            Button {
+                showingAddListing = true
+            } label: {
+                QKPrimaryButtonLabel(title: loc.t("host.addListing"), systemImage: "plus")
             }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
-        .background(LinearGradient.qkBurgundyPanel)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .shadow(color: Color.qkBurgundy.opacity(0.26), radius: 16, x: 0, y: 12)
-    }
+            .buttonStyle(QKPressStyle(shadowRadius: 6))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
 
-    private func stat(value: String, label: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(value)
-                .font(.system(size: 18, weight: .heavy))
-                .foregroundStyle(Color.qkCream)
-            Text(label)
-                .font(.system(size: 11))
-                .foregroundStyle(Color.qkCream.opacity(0.75))
-        }
-    }
-
-    // MARK: - Add listing CTA
-
-    /// Dashed-border white card (mockup style) prompting a new listing.
-    private var addListingCard: some View {
-        Button {
-            showingAddListing = true
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "house.badge.plus")
-                    .accessibilityLabel(L.t("host.addListing"))
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(Color.qkBurgundy)
-                    .frame(width: 44, height: 44)
-                    .background(Color.qkTan)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Add a listing")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color.qkInk)
-                    Text("List a new place for guests to book.")
-                        .font(.caption)
-                        .foregroundStyle(Color.qkMuted)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.forward")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color.qkBurgundy)
-            }
-            .padding(15)
-            .background(Color.qkSurface)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(Color.qkBurgundy.opacity(0.3), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-            )
-        }
-        .buttonStyle(.qkTap)
-    }
-
-    // MARK: - Reservation requests
-
-    private var requestsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Reservation requests")
-                .font(.system(.title3, design: .serif).weight(.semibold))
-                .foregroundStyle(Color.qkInk)
-
-            if viewModel.requests.isEmpty {
-                // No reservations at all — a different thing from "nothing in
-                // this status" below. It gets no chip row, because there is
-                // nothing to filter and eight empty chips would only be noise.
-                emptyHint(icon: "tray", text: "No requests yet. They'll appear here when a guest books one of your places.")
-            } else {
-                HostBookingFilterBar(selection: $viewModel.bookingFilter, bookings: viewModel.requests)
-
-                if viewModel.filteredRequests.isEmpty {
-                    emptyHint(icon: "line.3.horizontal.decrease.circle", text: viewModel.bookingFilter.emptyMessage)
-                }
-
-                ForEach(viewModel.pendingRequests) { booking in
-                    HostRequestCard(
-                        booking: booking,
-                        isUpdating: viewModel.updatingIDs.contains(booking.id),
-                        onConfirm: { Task { await viewModel.update(booking, action: .confirm) } },
-                        onReject: { Task { await viewModel.update(booking, action: .reject) } }
-                    )
-                }
-                if !viewModel.pastRequests.isEmpty {
-                    Text("Past")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.qkMuted)
-                        .padding(.top, 4)
-                    ForEach(viewModel.pastRequests) { booking in
-                        HostRequestCard(booking: booking, isUpdating: false, onConfirm: nil, onReject: nil)
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: - Review your guests
-
-    /// Entry into the "Review your guests" surface, where the host can leave a
-    /// star rating + comment for past guests. Tan card matching `QKListRow` look.
-    private var reviewGuestsCard: some View {
-        NavigationLink {
-            ReviewGuestsView()
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "star.bubble.fill")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(Color.qkBurgundy)
-                    .frame(width: 44, height: 44)
-                    .background(Color.qkTan)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L.t("reviews.reviewGuests"))
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color.qkInk)
-                    Text(L.t("reviews.reviewGuests.subtitle"))
-                        .font(.caption)
-                        .foregroundStyle(Color.qkMuted)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.forward")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color.qkTan4)
-            }
-            .padding(15)
-            .contentShape(Rectangle())
-            .qkCard(cornerRadius: 18)
-        }
-        .buttonStyle(.qkTap)
-    }
-
-    // MARK: - Analytics & earnings
-
-    /// Entry into the host analytics dashboard (revenue, bookings, conversion,
-    /// monthly trend). Same card look as `reviewGuestsCard`.
-    private var analyticsCard: some View {
-        NavigationLink {
-            HostAnalyticsView()
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "chart.bar.fill")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(Color.qkBurgundy)
-                    .frame(width: 44, height: 44)
-                    .background(Color.qkTan)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L.t("analytics.title"))
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color.qkInk)
-                    Text(L.t("analytics.subtitle"))
-                        .font(.caption)
-                        .foregroundStyle(Color.qkMuted)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.forward")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color.qkTan4)
-            }
-            .padding(15)
-            .contentShape(Rectangle())
-            .qkCard(cornerRadius: 18)
-        }
-        .buttonStyle(.qkTap)
-    }
-
-    /// Entry into the host earnings & payouts surface. Same card look as
-    /// `reviewGuestsCard`.
-    private var earningsCard: some View {
-        NavigationLink {
-            HostEarningsView()
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "banknote.fill")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(Color.qkBurgundy)
-                    .frame(width: 44, height: 44)
-                    .background(Color.qkTan)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L.t("money.earnings"))
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color.qkInk)
-                    Text(L.t("money.earnings.subtitle"))
-                        .font(.caption)
-                        .foregroundStyle(Color.qkMuted)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.forward")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color.qkTan4)
-            }
-            .padding(15)
-            .contentShape(Rectangle())
-            .qkCard(cornerRadius: 18)
-        }
-        .buttonStyle(.qkTap)
-    }
-
-    // MARK: - Host listings
-
-    private var listingsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Your listings")
-                .font(.system(.title3, design: .serif).weight(.semibold))
-                .foregroundStyle(Color.qkInk)
-
-            if viewModel.listings.isEmpty {
-                emptyHint(icon: "house", text: "You haven't published a listing yet. Tap “Add a listing” to get started.")
-            } else {
+            if !viewModel.listings.isEmpty {
                 HostListingFilterBar(selection: $listingFilter, listings: viewModel.listings)
+                    .contentMargins(.horizontal, 16, for: .scrollContent)
+                    .padding(.bottom, 8)
+            }
 
-                if filteredListings.isEmpty {
+            if viewModel.isLoading && !viewModel.hasLoaded {
+                ProgressView(loc.t("host.loadingListings"))
+                    .tint(.qkBurgundy)
+                    .foregroundStyle(Color.qkMuted)
+                    .frame(maxHeight: .infinity)
+            } else {
+                listingCards
+            }
+        }
+    }
+
+    private var listingCards: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                errorLine
+                if viewModel.listings.isEmpty {
+                    HostEmptyHint(icon: "house", text: loc.t("host.listings.empty"))
+                } else if filteredListings.isEmpty {
                     // A filter that selects nothing gets its own short line rather
                     // than the generic "you haven't published anything" hint.
                     Text(listingFilter.emptyMessage)
                         .font(.subheadline)
                         .foregroundStyle(Color.qkMuted)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 4)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 24)
                 } else {
                     ForEach(filteredListings) { listing in
                         HostListingRow(listing: listing, onChanged: {
@@ -386,7 +277,11 @@ struct HostDashboardView: View {
                     }
                 }
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 32)
         }
+        .refreshable { await viewModel.load() }
     }
 
     /// The host's listings narrowed to the selected status chip.
@@ -394,37 +289,127 @@ struct HostDashboardView: View {
         viewModel.listings.filter { listingFilter.matches($0.hostVisibility) }
     }
 
-    private func emptyHint(icon: String, text: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(Color.qkBurgundy.opacity(0.6))
-            Text(text)
-                .font(.subheadline)
-                .foregroundStyle(Color.qkMuted)
+    @ViewBuilder
+    private var errorLine: some View {
+        if let error = viewModel.errorMessage {
+            Text(error)
+                .font(.footnote)
+                .foregroundStyle(Color.qkBurgundy)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .qkCard(cornerRadius: 18)
     }
 }
 
-/// A reservation request row. Pending rows show Confirm / Reject; resolved rows
-/// show only their status badge (pass `nil` handlers).
+/// One tile of the dashboard's quick-action shelf: an icon in a tinted circle
+/// over a single-line label, with an optional count badge on the icon.
+struct HostQuickActionTile: View {
+    let icon: String
+    let label: String
+    var accent: Color = .qkBurgundy
+    var badge: Int = 0
+
+    var body: some View {
+        VStack(spacing: 7) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(accent)
+                .frame(width: 36, height: 36)
+                .background(accent.opacity(0.12), in: Circle())
+                .overlay(alignment: .topTrailing) {
+                    if badge > 0 {
+                        Text(badge > 99 ? "99+" : "\(badge)")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Color.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Color.qkBurgundy, in: Capsule())
+                            .offset(x: 6, y: -4)
+                    }
+                }
+            Text(label)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.qkInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 6)
+        .background(Color.qkSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .shadow(color: Color.qkInk.opacity(0.12), radius: 3, x: 0, y: 2)
+        .contentShape(Rectangle())
+    }
+}
+
+/// The scrolling text tabs: burgundy with an underline when selected, muted
+/// otherwise, over a full-width hairline.
+struct HostDashboardTabBar: View {
+    let selection: HostDashboardTab
+    let onSelect: (HostDashboardTab) -> Void
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    ForEach(HostDashboardTab.allCases) { item in
+                        tabButton(item)
+                    }
+                }
+            }
+            .onChange(of: selection) { _, next in
+                withAnimation(QKAnim.swap) { proxy.scrollTo(next, anchor: .center) }
+            }
+        }
+        .background(alignment: .bottom) {
+            Rectangle()
+                .fill(Color.qkInk.opacity(0.12))
+                .frame(height: 1)
+        }
+    }
+
+    private func tabButton(_ item: HostDashboardTab) -> some View {
+        let isSelected = item == selection
+        return Button {
+            onSelect(item)
+        } label: {
+            Text(item.label)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(isSelected ? Color.qkBurgundy : Color.qkMuted)
+                .lineLimit(1)
+                .padding(.horizontal, 16)
+                .frame(height: 48)
+                .overlay(alignment: .bottom) {
+                    if isSelected {
+                        Rectangle().fill(Color.qkBurgundy).frame(height: 2)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .id(item)
+    }
+}
+
+/// A reservation request row. Pending rows show Confirm / Reject; an accepted one
+/// that isn't paid yet shows Cancel (`booking.hostCanCancel`); the rest show only
+/// their status badge (pass `nil` handlers).
 struct HostRequestCard: View {
     /// The decision the host tapped, held until they confirm it in the alert.
-    /// Both outcomes are final for the guest — a confirmed stay blocks the
-    /// dates, a rejection is announced and cannot be taken back — so neither
-    /// one is sent straight from the tap.
+    /// Every outcome is announced to the guest — a confirmed stay blocks the
+    /// dates, a rejection or cancellation cannot be taken back — so none is sent
+    /// straight from the tap.
     private enum PendingDecision {
         case confirm
         case reject
+        case cancel
     }
 
     let booking: HostBooking
     let isUpdating: Bool
     let onConfirm: (() -> Void)?
     let onReject: (() -> Void)?
+    var onCancel: (() -> Void)? = nil
 
     @State private var pendingDecision: PendingDecision?
 
@@ -500,23 +485,38 @@ struct HostRequestCard: View {
             }
 
             if onConfirm != nil || onReject != nil {
+                if acceptBlocked {
+                    Label(L.t("host.booking.acceptBlocked"), systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(Color.qkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 actionButtons
+            }
+            if onCancel != nil, booking.hostCanCancel == true {
+                cancelButton
             }
         }
         .padding(16)
         .qkCard(cornerRadius: 20)
         .alert(
-            pendingDecision == .reject
-                ? L.t("host.action.reject.title")
-                : L.t("host.action.confirm.title"),
+            decisionTitle,
             isPresented: Binding(
                 get: { pendingDecision != nil },
                 set: { if !$0 { pendingDecision = nil } }
             ),
             presenting: pendingDecision
         ) { decision in
-            Button(L.t("common.cancel"), role: .cancel) { pendingDecision = nil }
+            // "Cancel" beside "Cancel reservation" would read as the same thing.
+            Button(L.t(decision == .cancel ? "host.action.cancel.keep" : "common.cancel"), role: .cancel) {
+                pendingDecision = nil
+            }
             switch decision {
+            case .cancel:
+                Button(L.t("host.action.cancel"), role: .destructive) {
+                    pendingDecision = nil
+                    onCancel?()
+                }
             case .reject:
                 Button(L.t("host.action.reject"), role: .destructive) {
                     pendingDecision = nil
@@ -529,12 +529,41 @@ struct HostRequestCard: View {
                 }
             }
         } message: { decision in
-            Text(
-                decision == .reject
-                    ? L.t("host.action.reject.body")
-                    : L.t("host.action.confirm.body")
-            )
+            switch decision {
+            case .confirm: Text(L.t("host.action.confirm.body"))
+            case .reject:  Text(L.t("host.action.reject.body"))
+            case .cancel:  Text(L.t("host.action.cancel.body"))
+            }
         }
+    }
+
+    private var decisionTitle: String {
+        switch pendingDecision {
+        case .reject: return L.t("host.action.reject.title")
+        case .cancel: return L.t("host.action.cancel.title")
+        default:      return L.t("host.action.confirm.title")
+        }
+    }
+
+    /// Another guest is already accepted for these nights; Reject still works.
+    private var acceptBlocked: Bool { booking.acceptBlocked == true }
+
+    private var cancelButton: some View {
+        Button {
+            pendingDecision = .cancel
+        } label: {
+            Text(L.t("host.action.cancel"))
+                .fontWeight(.bold)
+                .frame(maxWidth: .infinity)
+                .frame(height: 44)
+                .background(Color.qkTan)
+                .foregroundStyle(Color.qkBurgundy)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.qkTap)
+        .disabled(isUpdating)
+        .opacity(isUpdating ? 0.6 : 1)
+        .padding(.top, 4)
     }
 
     /// Who sent this request, ready to render: the guest's own name, or a generic
@@ -572,10 +601,10 @@ struct HostRequestCard: View {
                     cornerRadius: 12,
                     height: 44
                 )
-                .opacity(isUpdating ? 0.85 : 1)
+                .opacity(acceptBlocked ? 0.45 : (isUpdating ? 0.85 : 1))
             }
             .buttonStyle(QKPressStyle(shadowRadius: 8))
-            .disabled(isUpdating)
+            .disabled(isUpdating || acceptBlocked)
         }
         .padding(.top, 4)
     }
@@ -674,8 +703,7 @@ enum HostListingFilter: String, CaseIterable, Identifiable, Equatable {
 
     var id: String { rawValue }
 
-    /// Short chip label. Reuses the badge wording the rows already show, so the
-    /// chip and the row badge always read the same.
+    /// Short chip label.
     @MainActor
     var label: String {
         switch self {
@@ -785,21 +813,18 @@ struct HostApprovalBadge: View {
     }
 
     var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: icon)
-                .font(.system(size: 9, weight: .bold))
-            Text(label)
-                .font(.system(size: 10, weight: .bold))
-        }
-        .foregroundStyle(tint)
-        .padding(.horizontal, 9).padding(.vertical, 3)
-        .background(tint.opacity(0.12))
-        .clipShape(Capsule())
+        Text(label)
+            .font(.system(size: 11, weight: .semibold))
+            .lineLimit(1)
+            .foregroundStyle(colors.text)
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(colors.fill)
+            .clipShape(Capsule())
     }
 
     private var label: String {
         switch state {
-        case .underReview:  return loc.t("approval.pending")
+        case .underReview:  return loc.t("approval.badge.pending")
         case .live:         return loc.t("approval.approved")
         case .rejected:     return loc.t("approval.rejected")
         case .deactivated:  return loc.t("visibility.badge.deactivated")
@@ -807,25 +832,16 @@ struct HostApprovalBadge: View {
         }
     }
 
-    private var icon: String {
+    /// The same fill / text pairs as the Android badge.
+    private var colors: (fill: Color, text: Color) {
         switch state {
-        case .underReview:  return "clock.fill"
-        case .live:         return "checkmark.circle.fill"
-        case .rejected:     return "exclamationmark.triangle.fill"
-        case .deactivated:  return "eye.slash.fill"
-        case .blocked:      return "lock.fill"
-        }
-    }
-
-    private var tint: Color {
-        switch state {
-        case .underReview:  return .qkGoldDeep
-        case .live:         return .qkSuccess
-        case .rejected:     return .qkBurgundy
+        case .underReview:  return (Color(hex: 0xFFF3D6), Color(hex: 0x8A6100))
+        case .live:         return (Color(hex: 0xE3F3E5), Color(hex: 0x2E7D32))
+        case .rejected:     return (Color(hex: 0xFBE3E1), Color(hex: 0xB3261E))
         // Deactivated is the host's own decision, not a fault — a muted grey, not
-        // the rejection burgundy, or their own choice would read as a reprimand.
-        case .deactivated:  return .qkMuted
-        case .blocked:      return .qkGoldDeep
+        // the rejection red, or their own choice would read as a reprimand.
+        case .deactivated:  return (Color(hex: 0xEDEAE6), .qkMuted)
+        case .blocked:      return (Color(hex: 0xF3EAE2), Color(hex: 0x6A4A3C))
         }
     }
 }
@@ -915,41 +931,50 @@ struct HostListingRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 13) {
+            HStack(spacing: 14) {
                 ListingImageView(url: listing.sortedImageURLs.first, placeholderLabel: "", placeholderIconSize: 22)
-                    .frame(width: 84, height: 84)
-                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    .frame(width: 72, height: 72)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 5) {
-                    HostApprovalBadge(state: visibility)
-
-                    Text(listing.title)
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color.qkInk)
-                        .lineLimit(1)
-                    if let location = listing.location {
-                        Text(location)
-                            .font(.system(size: 12))
-                            .foregroundStyle(Color.qkMuted)
-                            .lineLimit(1)
-                    }
                     HStack(spacing: 8) {
-                        Text("\(listing.priceText) / \(loc.t("common.night"))")
-                            .font(.system(size: 13, weight: .heavy))
-                            .foregroundStyle(Color.qkBurgundy)
-                        QKListingRating(listing: listing, size: 12)
+                        Text(listing.title)
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(Color.qkInk)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        HostApprovalBadge(state: visibility)
+                            .fixedSize()
+                    }
+                    if let location = listing.location {
+                        detailLine(icon: "mappin.and.ellipse", text: location)
                     }
                     // "Listed 27 Jul 2026" — hidden entirely when the backend
                     // omits `created_at` or the timestamp doesn't parse.
                     if !listing.listedDateText.isEmpty {
-                        Text(loc.t("host.listing.listedOn")
-                            .replacingOccurrences(of: "%@", with: listing.listedDateText))
-                            .font(.system(size: 11))
-                            .foregroundStyle(Color.qkMuted)
-                            .lineLimit(1)
+                        detailLine(
+                            icon: "calendar",
+                            text: loc.t("host.listing.listedOn")
+                                .replacingOccurrences(of: "%@", with: listing.listedDateText)
+                        )
+                    }
+                    HStack(spacing: 8) {
+                        Text("\(listing.priceText) / \(loc.t("common.night"))")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(Color.qkBurgundy)
+                        if listing.hasRating {
+                            QKListingRating(listing: listing, size: 12)
+                        }
                     }
                 }
-                Spacer(minLength: 0)
+            }
+
+            if visibility == .underReview {
+                Text(loc.t("approval.pendingNote"))
+                    .font(.system(size: 13))
+                    .foregroundStyle(Color.qkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             // Why it was rejected. A red badge alone tells a host they're blocked
@@ -961,10 +986,17 @@ struct HostListingRow: View {
                 rejectionReason
             }
 
+            // (Re-)upload the ownership doc when the listing is awaiting review or
+            // was rejected. Approved listings need no action, so the row stays
+            // compact.
+            if status.canResubmitDoc {
+                ownershipDocButton
+            }
+
             // "See it as a guest" — the listing exactly as a guest meets it, which
             // is the check a host wants BEFORE approval and cannot make any other
-            // way on a listing guests cannot yet reach. First in the stack because
-            // it is the one action here that changes nothing.
+            // way on a listing guests cannot yet reach. Above the calendar and the
+            // editor because it changes nothing.
             previewButton
 
             // Day-by-day rates and availability. Above the editor on purpose:
@@ -974,13 +1006,6 @@ struct HostListingRow: View {
 
             // Every field of the listing (and its photos) is editable from here.
             editButton
-
-            // (Re-)upload the ownership doc when the listing is awaiting review or
-            // was rejected. Approved listings need no action, so the row stays
-            // compact.
-            if status.canResubmitDoc {
-                ownershipDocButton
-            }
 
             // Take the listing off the market, or put it back. Quick In has no
             // host-facing delete — this IS "remove my listing", and it keeps every
@@ -1016,8 +1041,8 @@ struct HostListingRow: View {
                 }
             }
         }
-        .padding(12)
-        .qkCard(cornerRadius: 18)
+        .padding(14)
+        .qkCard(cornerRadius: 22)
         .sheet(isPresented: $showingCalendar) {
             HostCalendarView(listing: listing)
                 .environmentObject(loc)
@@ -1085,6 +1110,19 @@ struct HostListingRow: View {
     }
 
     // MARK: - Pieces
+
+    /// A muted icon + text line under the title (location, listed date).
+    private func detailLine(icon: String, text: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .medium))
+                .frame(width: 14)
+            Text(text)
+                .font(.system(size: 13))
+                .lineLimit(1)
+        }
+        .foregroundStyle(Color.qkMuted)
+    }
 
     /// The operator's reason for rejecting this listing, or generic guidance when
     /// they left none — `review_note` is nil both when the note was skipped (it is

@@ -95,6 +95,15 @@ object ListingPricingRules {
     fun failingMonth(prices: Map<String, String>): MonthPriceException? =
         checkMonths(prices).exceptionOrNull() as? MonthPriceException
 
+    /**
+     * Any one weekend rate the host charges, or null when there is none: what
+     * [WeekendSchedule.resolve] needs as its price, since the days matter as soon as EITHER the
+     * flat rate or a single month's weekend rate is set. Twin of `anyWeekendRate` in
+     * `listing-pricing-core.ts`.
+     */
+    fun anyWeekendRate(flat: Double?, months: Map<String, Double>): Double? =
+        flat?.takeIf { it > 0.0 } ?: months.values.firstOrNull { it > 0.0 }
+
     /** What is wrong with [text] right now, or null when it is a rate or is empty. */
     fun problemWith(text: String): Problem? =
         (checkPrice(text).exceptionOrNull() as? ListingPriceException)?.problem

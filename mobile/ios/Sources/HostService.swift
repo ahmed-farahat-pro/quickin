@@ -101,6 +101,8 @@ struct HostService {
         /// "1".."12". Sent as `monthly_prices`; only the months the host filled
         /// in are included (empty when none set).
         var monthlyPrices: [String: Double] = [:]
+        /// Weekend rate per month, sent as `monthly_weekend_prices`.
+        var monthlyWeekendPrices: [String: Double] = [:]
         /// The ownership / proof-of-ownership document the host uploaded, as a
         /// `data:image/*;base64,…` or `data:application/pdf;base64,…` URL — see
         /// `OwnershipDocPicker`, which encodes both and enforces the size cap.
@@ -170,10 +172,13 @@ struct HostService {
         // the host picked.
         if let weekend = listing.weekendPrice, weekend > 0 {
             body["weekend_price"] = weekend
-            body["weekend_days"] = WeekendSchedule.normalize(listing.weekendDays)
         } else {
             body["weekend_price"] = NSNull()
         }
+        if ListingPricingRules.anyWeekendRate(listing.weekendPrice, listing.monthlyWeekendPrices) != nil {
+            body["weekend_days"] = WeekendSchedule.normalize(listing.weekendDays)
+        }
+        body["monthly_weekend_prices"] = listing.monthlyWeekendPrices.filter { $0.value > 0 }
         // Only forward the months the host actually filled with a positive rate.
         body["monthly_prices"] = listing.monthlyPrices.filter { $0.value > 0 }
         // Curated browse region the host selected (backend `region` column).
@@ -343,6 +348,8 @@ struct HostService {
         /// touching the picker cannot move a host's weekend.
         var weekendDays: [Int] = WeekendSchedule.defaultDays
         var monthlyPrices: [String: Double] = [:]
+        /// Weekend rate per month, sent as `monthly_weekend_prices`.
+        var monthlyWeekendPrices: [String: Double] = [:]
         /// A **newly attached** ownership document (an image or a PDF data URL).
         /// Empty means "leave the one already on file alone" — the field is then
         /// omitted from the body entirely.
@@ -386,6 +393,7 @@ struct HostService {
             // open on — otherwise it would show nothing lit under a live rate.
             weekendDays = WeekendSchedule.effective(listing.weekendDays)
             monthlyPrices = listing.monthlyPrices
+            monthlyWeekendPrices = listing.monthlyWeekendPrices
             lat = listing.lat
             lng = listing.lng
         }
@@ -421,10 +429,13 @@ struct HostService {
         // same encoding the create request uses.
         if let weekend = edit.weekendPrice, weekend > 0 {
             body["weekend_price"] = weekend
-            body["weekend_days"] = WeekendSchedule.normalize(edit.weekendDays)
         } else {
             body["weekend_price"] = NSNull()
         }
+        if ListingPricingRules.anyWeekendRate(edit.weekendPrice, edit.monthlyWeekendPrices) != nil {
+            body["weekend_days"] = WeekendSchedule.normalize(edit.weekendDays)
+        }
+        body["monthly_weekend_prices"] = edit.monthlyWeekendPrices.filter { $0.value > 0 }
         body["monthly_prices"] = edit.monthlyPrices.filter { $0.value > 0 }
         if let region = edit.region?.trimmingCharacters(in: .whitespacesAndNewlines),
            !region.isEmpty {
@@ -1094,6 +1105,8 @@ struct HostService {
 enum HostBookingAction: String {
     case confirm
     case reject
+    /// Calls off a reservation already accepted, until its payment is confirmed.
+    case cancel
 }
 
 /// Errors surfaced to the host + reservation-detail UI.

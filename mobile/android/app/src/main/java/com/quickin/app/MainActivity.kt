@@ -1150,12 +1150,12 @@ private fun MainApp() {
             listing = editing,
             state = editListingState,
             onBack = { closeEditor() },
-            onSave = { title, description, location, country, region, resort, price, maxGuests, bedrooms, beds, bathrooms, propertyType, amenities, lat, lng, cancellationPolicy, weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices, images, ownershipDoc, checkInTime, checkOutTime ->
+            onSave = { title, description, location, country, region, resort, price, maxGuests, bedrooms, beds, bathrooms, propertyType, amenities, lat, lng, cancellationPolicy, weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices, monthlyWeekendPrices, images, ownershipDoc, checkInTime, checkOutTime ->
                 hostViewModel.updateListing(
                     editing.id, title, description, location, country, region, resort, price,
                     maxGuests, bedrooms, beds, bathrooms, propertyType, amenities, lat, lng,
                     cancellationPolicy, weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays,
-                    monthlyPrices, images, ownershipDoc,
+                    monthlyPrices, monthlyWeekendPrices, images, ownershipDoc,
                     checkInTime = checkInTime, checkOutTime = checkOutTime
                 )
             },
@@ -1541,11 +1541,11 @@ private fun MainApp() {
                 hostViewModel.resetCreate()
                 showAddListing = false
             },
-            onCreateListing = { title, description, location, country, price, maxGuests, bedrooms, beds, bathrooms, propertyType, photos, amenities, lat, lng, region, resort, cancellationPolicy, ownershipDoc, weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices, checkInTime, checkOutTime ->
+            onCreateListing = { title, description, location, country, price, maxGuests, bedrooms, beds, bathrooms, propertyType, photos, amenities, lat, lng, region, resort, cancellationPolicy, ownershipDoc, weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices, monthlyWeekendPrices, checkInTime, checkOutTime ->
                 hostViewModel.createListing(
                     title, description, location, country, price,
                     maxGuests, bedrooms, beds, bathrooms, propertyType, photos, amenities, lat, lng, region, resort, cancellationPolicy, ownershipDoc,
-                    weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices,
+                    weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices, monthlyWeekendPrices,
                     checkInTime = checkInTime, checkOutTime = checkOutTime
                 )
             },
@@ -1609,6 +1609,7 @@ private fun MainApp() {
             onLoadBookings = hostViewModel::loadHostBookings,
             onConfirm = { id -> hostViewModel.act(id, "confirm") },
             onReject = { id -> hostViewModel.act(id, "reject") },
+            onCancelBooking = { id -> hostViewModel.act(id, "cancel") },
             onLoadReviewableGuests = reviewsViewModel::loadReviewableGuests,
             onSubmitGuestReview = { bookingId, rating, comment ->
                 reviewsViewModel.submitGuestReview(bookingId, rating, comment)
@@ -1627,11 +1628,11 @@ private fun MainApp() {
             // "Guest questions" — where Messages used to be, badged with the unanswered count.
             onOpenGuestQuestions = { showGuestQuestions = true },
             guestQuestionsUnanswered = hostCommentsState.unanswered,
-            onCreateListing = { title, description, location, country, price, maxGuests, bedrooms, beds, bathrooms, propertyType, photos, amenities, lat, lng, region, resort, cancellationPolicy, ownershipDoc, weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices, checkInTime, checkOutTime ->
+            onCreateListing = { title, description, location, country, price, maxGuests, bedrooms, beds, bathrooms, propertyType, photos, amenities, lat, lng, region, resort, cancellationPolicy, ownershipDoc, weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices, monthlyWeekendPrices, checkInTime, checkOutTime ->
                 hostViewModel.createListing(
                     title, description, location, country, price,
                     maxGuests, bedrooms, beds, bathrooms, propertyType, photos, amenities, lat, lng, region, resort, cancellationPolicy, ownershipDoc,
-                    weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices,
+                    weeklyDiscount, monthlyDiscount, weekendPrice, weekendDays, monthlyPrices, monthlyWeekendPrices,
                     checkInTime = checkInTime, checkOutTime = checkOutTime
                 )
             },

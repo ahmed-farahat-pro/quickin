@@ -176,3 +176,6 @@ swiftc -o "$OUT/area-choice" \
   Tests/AreaChoiceTests/main.swift \
   Sources/AreaChoice.swift
 "$OUT/area-choice"
+
+echo "\nMarketingVersion — which version the TestFlight lane uploads\n"
+ruby Tests/marketing_version_test.rb

@@ -69,3 +69,4 @@ xcrun altool --upload-app -t ios -f build/export/QuickIn.ipa \
 - I cannot enter Apple credentials or run the signed upload for you — that's the one manual step above.
 
 
+

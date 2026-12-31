@@ -68,3 +68,4 @@ xcrun altool --upload-app -t ios -f build/export/QuickIn.ipa \
 - **Google / Apple sign-in:** when you wire these later, the Apple **App ID** and the **Google iOS client** must use the new bundle id `com.quickin.ahmed` (not the old `com.quickin.app`).
 - I cannot enter Apple credentials or run the signed upload for you — that's the one manual step above.
 
+

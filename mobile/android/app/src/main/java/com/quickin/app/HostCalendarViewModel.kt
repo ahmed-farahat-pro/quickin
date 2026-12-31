@@ -42,6 +42,10 @@ data class HostCalendarUiState(
     val savedUpdated: Int? = null,
     /** How many selected days the last save refused because they are booked. */
     val savedSkipped: Int = 0,
+    /** How many the host asked to open that a connected calendar still closes. */
+    val savedSynced: Int = 0,
+    /** Bumped by [HostCalendarViewModel.reload] so the screen refetches the months it shows. */
+    val reloadSeq: Int = 0,
     /** Bumped on every successful save, so the screen can show one confirmation per save. */
     val saveSeq: Int = 0
 ) {
@@ -59,6 +63,10 @@ data class HostCalendarUiState(
     /** Selected days carrying a pinned price — enables a "Reset to default" action. */
     val selectedCustom: Int
         get() = selected.count { days[it]?.source == PriceSource.CUSTOM }
+
+    /** Names of the connected calendars closing any selected day, or "" when none does. */
+    val selectedSyncedFrom: String
+        get() = selected.mapNotNull { days[it]?.syncedFrom }.distinct().sorted().joinToString(", ")
 }
 
 /**
@@ -132,6 +140,12 @@ class HostCalendarViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    /** Forget which months are loaded: a calendar sync may have changed any of them. */
+    fun reload() {
+        loadedMonths.clear()
+        _state.value = _state.value.copy(reloadSeq = _state.value.reloadSeq + 1)
+    }
+
     /** A day the host may act on: not in the past, not held by a reservation. */
     fun isEditable(date: String): Boolean {
         if (date < today()) return false
@@ -195,7 +209,7 @@ class HostCalendarViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun clearNotice() {
-        _state.value = _state.value.copy(savedUpdated = null, savedSkipped = 0, error = null)
+        _state.value = _state.value.copy(savedUpdated = null, savedSkipped = 0, savedSynced = 0, error = null)
     }
 
     /**
@@ -224,7 +238,8 @@ class HostCalendarViewModel(application: Application) : AndroidViewModel(applica
                     selected = emptySet(),
                     anchor = null,
                     savedUpdated = result.updated,
-                    savedSkipped = result.skipped.size,
+                    savedSkipped = result.skipped.count { it.reason != "synced" },
+                    savedSynced = result.skipped.count { it.reason == "synced" },
                     saveSeq = _state.value.saveSeq + 1
                 )
             } catch (e: AuthService.HttpError) {

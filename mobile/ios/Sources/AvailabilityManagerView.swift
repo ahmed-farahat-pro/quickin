@@ -476,28 +476,36 @@ struct AvailabilityManagerView: View {
                         .foregroundStyle(Color.qkMuted)
                         .lineLimit(2)
                 }
+                if range.isExternal {
+                    Text(loc.t("calendarSync.connected"))
+                        .font(.caption)
+                        .foregroundStyle(Color.qkMuted)
+                }
             }
             Spacer(minLength: 8)
 
-            Button {
-                Task { await removeBlock(range) }
-            } label: {
-                if isRemoving {
-                    ProgressView().tint(.qkBurgundy)
-                        .frame(width: 36, height: 36)
-                } else {
-                    Image(systemName: "trash")
-                        .accessibilityLabel(L.t("availability.remove"))
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color.qkBurgundy)
-                        .frame(width: 36, height: 36)
-                        .background(Color.qkTan)
-                        .clipShape(Circle())
+            // An imported block is lifted by its own calendar, not from here.
+            if !range.isExternal {
+                Button {
+                    Task { await removeBlock(range) }
+                } label: {
+                    if isRemoving {
+                        ProgressView().tint(.qkBurgundy)
+                            .frame(width: 36, height: 36)
+                    } else {
+                        Image(systemName: "trash")
+                            .accessibilityLabel(L.t("availability.remove"))
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.qkBurgundy)
+                            .frame(width: 36, height: 36)
+                            .background(Color.qkTan)
+                            .clipShape(Circle())
+                    }
                 }
+                .buttonStyle(.qkTap)
+                .disabled(isRemoving)
+                .accessibilityLabel(loc.t("availability.remove"))
             }
-            .buttonStyle(.qkTap)
-            .disabled(isRemoving)
-            .accessibilityLabel(loc.t("availability.remove"))
         }
         .padding(12)
         .qkCard(cornerRadius: 18)

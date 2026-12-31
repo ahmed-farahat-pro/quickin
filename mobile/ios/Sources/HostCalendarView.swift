@@ -52,6 +52,7 @@ struct HostCalendarView: View {
     /// Which way the last page turn went, so the months slide in from that side.
     @State private var pagedForward = true
     @State private var pickerOpen = false
+    @State private var syncOpen = false
     @State private var priceText: String = ""
     @FocusState private var priceFocused: Bool
     @State private var isSaving = false
@@ -156,12 +157,26 @@ struct HostCalendarView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(loc.t("common.done")) { dismiss() }
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button { syncOpen = true } label: {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                    }
+                    .accessibilityLabel(loc.t("calendarSync.title"))
+                }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button(loc.t("common.done")) { priceFocused = false }
                 }
             }
             .sheet(isPresented: $pickerOpen) { monthPicker }
+            .sheet(isPresented: $syncOpen) {
+                CalendarSyncView(listingID: listing.id) {
+                    // Any month may hold imported nights; paging refetches the rest.
+                    loadedMonths = []
+                    Task { await loadPage() }
+                }
+                .environmentObject(loc)
+            }
         }
         .environment(\.layoutDirection, layoutDirection)
         // Lazy: the visible month(s) plus one ahead, on every page change.
@@ -613,8 +628,12 @@ struct HostCalendarView: View {
         if runs.count > 3 {
             text += " · " + loc.t("calendar.moreRanges").replacingOccurrences(of: "{count}", with: "\(runs.count - 3)")
         }
+        let syncedFrom = Set(dates.compactMap { days[$0]?.syncedFrom }).sorted().joined(separator: ", ")
         return VStack(alignment: .leading, spacing: 2) {
             Text(text)
+            if !syncedFrom.isEmpty {
+                Text(loc.t("calendarSync.closedBy").replacingOccurrences(of: "{name}", with: syncedFrom))
+            }
             if let span {
                 Text(span.min == span.max
                      ? loc.t("calendar.currently")
@@ -914,11 +933,17 @@ struct HostCalendarView: View {
             commissionRate = result.calendar.commissionRate
             clearSelection()
             withAnimation {
-                notice = result.skipped.isEmpty
+                let synced = result.skipped.filter { $0.reason == "synced" }.count
+                let booked = result.skipped.count - synced
+                var text = booked == 0
                     ? loc.t("calendar.saved").replacingOccurrences(of: "{count}", with: "\(result.updated)")
                     : loc.t("calendar.savedWithSkips")
                         .replacingOccurrences(of: "{count}", with: "\(result.updated)")
-                        .replacingOccurrences(of: "{skipped}", with: "\(result.skipped.count)")
+                        .replacingOccurrences(of: "{skipped}", with: "\(booked)")
+                if synced > 0 {
+                    text += " " + loc.t("calendarSync.stillClosed").replacingOccurrences(of: "{count}", with: "\(synced)")
+                }
+                notice = text
             }
         } catch BookingError.notSignedIn {
             errorMessage = loc.t("calendar.errors.signIn")

@@ -60,6 +60,11 @@ visible to the web `/ops` console and vice-versa.
   tolerates a disposable domain because they only ever touch an account that
   already exists. The backend draws the same line — see its README, *The address
   has to be one mail can reach*.
+- **Calendar sync (iCal)** — opened from the host calendar: `CalendarSyncView.swift` /
+  `ui/CalendarSyncSheet.kt`, both on `/api/local/listings/:id/ical`. The backend owns the
+  rules and answers refusals with a `code` each app translates; a new code needs a string in
+  all four locales on both platforms. Nights imported from other sites arrive as `blocked`
+  with `external` / `synced_from` set, and must not offer a remove button.
 - **Android signing is load-bearing for Google sign-in.** `mobile/android/app/debug.keystore`
   is committed on purpose (debug creds `android` / `androiddebugkey`) and both `.gitignore`s
   carry a negation for it. Google Sign-In matches the caller by package name + signing SHA-1

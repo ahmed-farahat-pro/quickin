@@ -714,6 +714,45 @@ object BookingService {
         )
     }
 
+    /**
+     * Reads or changes a listing's calendar sync (`/api/local/listings/:id/ical`). Every action
+     * answers with the full settings. Host-only. Throws [HttpError] whose `errorCode` says why a
+     * link was refused. Adding or syncing waits for the other site, hence the longer timeout.
+     */
+    suspend fun calendarSync(
+        token: String,
+        listingId: String,
+        action: CalendarSyncAction
+    ): CalendarSyncSettings = withContext(Dispatchers.IO) {
+        val path = "/api/local/listings/$listingId/ical"
+        fun post(name: String, extra: JSONObject.() -> Unit = {}) =
+            send("POST", token, path, JSONObject().put("action", name).apply(extra), readTimeoutMs = 45_000)
+        val text = when (action) {
+            is CalendarSyncAction.Load -> get(token, path)
+            is CalendarSyncAction.Add -> post("add") { put("url", action.url); put("name", action.name) }
+            is CalendarSyncAction.Sync -> post("sync")
+            is CalendarSyncAction.Reset -> post("reset")
+            is CalendarSyncAction.Remove ->
+                delete(token, "$path?feedId=" + java.net.URLEncoder.encode(action.feedId, "UTF-8"))
+        }
+        val o = JSONObject(text)
+        val feeds = o.getJSONArray("feeds")
+        CalendarSyncSettings(
+            exportUrl = o.getString("export_url"),
+            feeds = (0 until feeds.length()).map { i ->
+                val f = feeds.getJSONObject(i)
+                CalendarSyncFeed(
+                    id = f.getString("id"),
+                    name = f.optStringOr("name", ""),
+                    site = f.optStringOr("site", ""),
+                    lastSyncedAt = f.optStringOrNull("last_synced_at"),
+                    lastError = f.optStringOrNull("last_error"),
+                    blocks = f.optInt("blocks", 0)
+                )
+            }
+        )
+    }
+
     // ---- Availability (host-managed blocks) -----------------------------------
 
     /**
@@ -1282,7 +1321,10 @@ object BookingService {
             if (code == PolicyWarningApi.GATE_STATUS) {
                 PolicyWarningApi.parse(text)?.let { (id, message) -> throw PolicyWarningRequired(id, message) }
             }
-            if (code !in 200..299) throw HttpError(code, extractError(text, code))
+            if (code !in 200..299) {
+                val errorCode = runCatching { JSONObject(text).optStringOrNull("code") }.getOrNull()
+                throw HttpError(code, extractError(text, code), errorCode)
+            }
             return text
         } finally {
             conn.disconnect()

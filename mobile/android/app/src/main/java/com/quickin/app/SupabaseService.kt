@@ -390,7 +390,8 @@ object SupabaseService {
                 } else null,
                 source = PriceSource.from(d.optStringOrNull("source")),
                 status = DayStatus.from(d.optStringOrNull("status")),
-                note = d.optStringOrNull("note")
+                note = d.optStringOrNull("note"),
+                syncedFrom = d.optStringOrNull("synced_from")
             )
         }
         return ListingCalendar(
@@ -516,7 +517,9 @@ object SupabaseService {
                     start = start,
                     end = end,
                     kind = o.optString("kind").ifBlank { "blocked" },
-                    note = o.optString("note").ifBlank { null }
+                    // Not optString: org.json reads a JSON null as the text "null".
+                    note = o.optStringOrNull("note"),
+                    external = o.optBoolean("external", false)
                 )
             )
         }

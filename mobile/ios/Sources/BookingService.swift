@@ -609,6 +609,43 @@ struct BookingService {
         return try JSONDecoder().decode(ListingCalendar.self, from: data)
     }
 
+    /// Read or change a listing's calendar sync (`/api/local/listings/:id/ical`).
+    /// Every action answers with the full settings. Host-only. Adding or syncing
+    /// waits for the other site, hence the longer timeout.
+    func calendarSync(listingID: String, action: CalendarSyncAction = .load) async throws -> CalendarSyncSettings {
+        guard let token else { throw BookingError.notSignedIn }
+        let encoded = listingID.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? listingID
+        var components = URLComponents(string: "\(Config.apiBaseURL)/api/local/listings/\(encoded)/ical")!
+        var method = "POST"
+        var body: [String: String]?
+        switch action {
+        case .load: method = "GET"
+        case let .add(url, name): body = ["action": "add", "url": url, "name": name]
+        case .sync: body = ["action": "sync"]
+        case .reset: body = ["action": "reset"]
+        case let .remove(feedID):
+            method = "DELETE"
+            components.queryItems = [URLQueryItem(name: "feedId", value: feedID)]
+        }
+        var request = URLRequest(url: components.url!, timeoutInterval: 45)
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
+
+        let (data, response) = try await session.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401 { throw BookingError.notSignedIn }
+        guard (200...299).contains(status) else {
+            struct Refusal: Decodable { let code: String? }
+            throw CalendarSyncError(code: (try? JSONDecoder().decode(Refusal.self, from: data))?.code)
+        }
+        return try JSONDecoder().decode(CalendarSyncSettings.self, from: data)
+    }
+
     /// Apply one edit to a set of days, via `PUT /api/local/listings/:id/calendar`.
     ///
     /// - `price: .set(n)` pins that nightly rate on every selected day.

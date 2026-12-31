@@ -426,7 +426,9 @@ data class CalendarDay(
     val source: PriceSource = PriceSource.BASE,
     val status: DayStatus = DayStatus.AVAILABLE,
     /** The host's note on the block covering this day. Host reads only. */
-    val note: String? = null
+    val note: String? = null,
+    /** The connected calendar(s) closing this night, e.g. "Airbnb". Host reads only. */
+    val syncedFrom: String? = null
 ) {
     /** The host may act on any day that is not held by a reservation. */
     val isEditable: Boolean
@@ -446,6 +448,35 @@ data class ListingCalendar(
     val end: String = "",
     val days: List<CalendarDay> = emptyList()
 )
+
+/** Calendar sync for one listing, from `/api/local/listings/:id/ical`. */
+data class CalendarSyncSettings(
+    /** The link a host pastes into another site. A secret: it is the only key. */
+    val exportUrl: String,
+    val feeds: List<CalendarSyncFeed>
+)
+
+/** One calendar imported from another site. */
+data class CalendarSyncFeed(
+    val id: String,
+    val name: String,
+    /** Host name only; the full link is never sent back. */
+    val site: String,
+    val lastSyncedAt: String?,
+    /** Why the last sync failed or was incomplete, as a code to translate. */
+    val lastError: String?,
+    /** Upcoming periods this calendar closes. */
+    val blocks: Int
+)
+
+sealed interface CalendarSyncAction {
+    data object Load : CalendarSyncAction
+    data class Add(val url: String, val name: String) : CalendarSyncAction
+    data object Sync : CalendarSyncAction
+    /** Replace the export link; the old one stops working. */
+    data object Reset : CalendarSyncAction
+    data class Remove(val feedId: String) : CalendarSyncAction
+}
 
 /** What one calendar edit did, from `PUT …/calendar`. */
 data class CalendarUpdateResult(
@@ -1334,7 +1365,9 @@ data class AvailabilityRange(
     val start: String,
     val end: String,
     val kind: String,
-    val note: String? = null
+    val note: String? = null,
+    /** Imported from a connected calendar (Airbnb, …), so the host cannot remove it here. */
+    val external: Boolean = false
 ) {
     /** True for a manual host block (removable); false for a guest booking (read-only). */
     val isBlock: Boolean

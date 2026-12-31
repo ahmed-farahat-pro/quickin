@@ -2225,7 +2225,7 @@ private fun AvailabilityManagerSheet(
                 items(state.blocks, key = { it.id }) { block ->
                     AvailabilityRow(
                         range = block,
-                        removable = true,
+                        removable = !block.external,
                         removing = state.removingId == block.id,
                         onRemove = { onRemoveBlock(block.id) }
                     )
@@ -2257,7 +2257,8 @@ private fun AvailabilityManagerSheet(
 /**
  * One row in the availability manager: the span's date range plus either a remove button
  * (manual host blocks) or a read-only "Booked" lock (guest reservations). Shows the host's note
- * under a block when present.
+ * under a block when present. A block imported from a connected calendar is read-only too: only
+ * that calendar can lift it.
  */
 @Composable
 private fun AvailabilityRow(
@@ -2287,6 +2288,9 @@ private fun AvailabilityRow(
                 Text(range.dateRangeText, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 if (!range.note.isNullOrBlank()) {
                     Text(range.note, color = Muted, fontSize = 13.sp, maxLines = 2)
+                }
+                if (range.external) {
+                    Text(stringResource(R.string.calendar_sync_connected), color = Muted, fontSize = 13.sp)
                 }
             }
             if (removable) {

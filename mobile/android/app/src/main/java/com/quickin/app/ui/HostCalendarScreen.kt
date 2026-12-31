@@ -45,6 +45,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -103,6 +104,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.quickin.app.CalendarDay
 import com.quickin.app.CalendarPriceChange
+import com.quickin.app.CalendarSyncUiState
+import com.quickin.app.CalendarSyncAction
 import com.quickin.app.DayStatus
 import com.quickin.app.HostCalendarSelection
 import com.quickin.app.HostCalendarSelection.RunPosition
@@ -176,9 +179,20 @@ fun HostCalendarScreen(
     onClearSelection: () -> Unit,
     onSave: (CalendarPriceChange, Boolean?) -> Unit,
     onGuestPreview: (String) -> Double?,
-    isEditable: (String) -> Boolean
+    isEditable: (String) -> Boolean,
+    syncState: CalendarSyncUiState,
+    onOpenSync: (String) -> Unit,
+    onSyncAction: (CalendarSyncAction) -> Unit,
+    onReload: () -> Unit
 ) {
     LaunchedEffect(listing.id) { onOpen(listing.id) }
+
+    var syncOpen by remember(listing.id) { mutableStateOf(false) }
+    if (syncOpen) {
+        CalendarSyncSheet(state = syncState, onAction = onSyncAction, onDismiss = { syncOpen = false })
+    }
+    // Connecting, refreshing or removing a calendar can open or close nights in any month.
+    LaunchedEffect(syncState.changeSeq) { if (syncState.changeSeq > 0) onReload() }
 
     var priceText by remember(listing.id) { mutableStateOf("") }
     var localError by remember(listing.id) { mutableStateOf<String?>(null) }
@@ -193,14 +207,17 @@ fun HostCalendarScreen(
     LaunchedEffect(state.saveSeq) {
         val updated = state.savedUpdated ?: return@LaunchedEffect
         if (state.saveSeq == 0) return@LaunchedEffect
-        val message = if (state.savedSkipped > 0) {
+        val saved = if (state.savedSkipped > 0) {
             resources.getString(R.string.calendar_saved_with_skips, updated, state.savedSkipped)
         } else {
             resources.getString(R.string.calendar_saved, updated)
         }
+        val message = if (state.savedSynced > 0) {
+            saved + " " + resources.getString(R.string.calendar_sync_still_closed, state.savedSynced)
+        } else saved
         snackbar.showSnackbar(
             message,
-            duration = if (state.savedSkipped > 0) SnackbarDuration.Long else SnackbarDuration.Short
+            duration = if (state.savedSkipped + state.savedSynced > 0) SnackbarDuration.Long else SnackbarDuration.Short
         )
     }
 
@@ -219,6 +236,15 @@ fun HostCalendarScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = Burgundy)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { onOpenSync(listing.id); syncOpen = true }) {
+                        Icon(
+                            Icons.Filled.Sync,
+                            contentDescription = stringResource(R.string.calendar_sync_title),
+                            tint = Burgundy
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Tan, titleContentColor = Burgundy)
@@ -271,7 +297,7 @@ fun HostCalendarScreen(
 
             // The months on screen plus one ahead, so the next arrow tap already has prices on
             // it. Keyed on listingId too: the first pass runs before open() has set it.
-            LaunchedEffect(page, visible, state.listingId) {
+            LaunchedEffect(page, visible, state.listingId, state.reloadSeq) {
                 if (state.listingId == null) return@LaunchedEffect
                 for (i in page..page + visible) {
                     if (i < horizon) onLoadMonth(HostCalendarViewModel.monthKey(i))
@@ -970,6 +996,13 @@ private fun EditorPanel(
                 } else ""
                 Column {
                     Text(summary + more, fontSize = 13.sp, color = Muted, lineHeight = 19.sp)
+                    val syncedFrom = state.selectedSyncedFrom
+                    if (syncedFrom.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.calendar_sync_closed_by, syncedFrom),
+                            fontSize = 13.sp, color = Muted, lineHeight = 19.sp
+                        )
+                    }
                     if (span != null) {
                         Text(
                             if (span.min == span.max) {

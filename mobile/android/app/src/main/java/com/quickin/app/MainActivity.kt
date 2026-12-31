@@ -440,6 +440,8 @@ private fun MainApp() {
     val availabilityViewModel: AvailabilityViewModel = viewModel()
     val hostCalendarViewModel: HostCalendarViewModel = viewModel()
     val hostCalendarState by hostCalendarViewModel.state.collectAsState()
+    val calendarSyncViewModel: CalendarSyncViewModel = viewModel()
+    val calendarSyncState by calendarSyncViewModel.state.collectAsState()
     val availabilityGuestState by availabilityViewModel.guest.collectAsState()
     val availabilityHostState by availabilityViewModel.host.collectAsState()
 
@@ -1209,7 +1211,11 @@ private fun MainApp() {
             onClearSelection = hostCalendarViewModel::clearSelection,
             onSave = { price, blocked -> hostCalendarViewModel.save(price, blocked) },
             onGuestPreview = hostCalendarViewModel::guestPreview,
-            isEditable = hostCalendarViewModel::isEditable
+            isEditable = hostCalendarViewModel::isEditable,
+            syncState = calendarSyncState,
+            onOpenSync = calendarSyncViewModel::open,
+            onSyncAction = calendarSyncViewModel::run,
+            onReload = hostCalendarViewModel::reload
         )
         return
     }

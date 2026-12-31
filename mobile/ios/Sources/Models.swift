@@ -1316,17 +1316,23 @@ struct CancellationQuote: Decodable, Hashable {
 /// `start`/`end` are `yyyy-MM-dd` strings and the span is **half-open**
 /// `[start, end)` — the checkout day is free again. `kind` is `"booked"`
 /// (an existing reservation, read-only to the host) or `"blocked"` (a manual
-/// host block, removable). `note` is optional free text on a block.
+/// host block, removable). `note` is optional free text on a block. `external`
+/// marks a block imported from a connected calendar, which only that calendar
+/// can lift; absent on an older backend.
 struct AvailabilityRange: Decodable, Identifiable, Hashable {
     let id: String
     let start: String
     let end: String
     let kind: String
     let note: String?
+    var external: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, start, end, kind, note
+        case id, start, end, kind, note, external
     }
+
+    /// Closed by a connected calendar (Airbnb, …), so not removable here.
+    var isExternal: Bool { external == true }
 
     /// `true` for a manual host block (removable); `false` for a booked span.
     var isBlocked: Bool { kind.lowercased() == "blocked" }
@@ -2802,6 +2808,8 @@ struct CalendarDay: Decodable, Identifiable, Hashable {
     let status: DayStatus
     /// The host's note on the block covering this day. Host reads only.
     let note: String?
+    /// The connected calendar(s) closing this night, e.g. "Airbnb". Host reads only.
+    var syncedFrom: String? = nil
 
     var id: String { date }
 
@@ -2811,6 +2819,7 @@ struct CalendarDay: Decodable, Identifiable, Hashable {
     enum CodingKeys: String, CodingKey {
         case date, price, source, status, note
         case guestPrice = "guest_price"
+        case syncedFrom = "synced_from"
     }
 }
 
@@ -2860,7 +2869,8 @@ struct CalendarUpdateResult: Decodable {
 
     struct SkippedDay: Decodable, Hashable {
         let date: String
-        /// Currently only `"booked"`.
+        /// `"booked"`, or `"synced"`: asked to open, but a connected calendar
+        /// still holds the night.
         let reason: String
     }
 
@@ -2872,6 +2882,58 @@ struct CalendarUpdateResult: Decodable {
     }
 
     enum CodingKeys: String, CodingKey { case updated, skipped, calendar }
+}
+
+/// Calendar sync for one listing, from `/api/local/listings/:id/ical`.
+struct CalendarSyncSettings: Decodable, Hashable {
+    /// The link a host pastes into another site. A secret: it is the only key.
+    let exportURL: String
+    let feeds: [CalendarSyncFeed]
+
+    enum CodingKeys: String, CodingKey {
+        case feeds
+        case exportURL = "export_url"
+    }
+}
+
+/// One calendar imported from another site.
+struct CalendarSyncFeed: Decodable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    /// Host name only; the full link is never sent back.
+    let site: String
+    let lastSyncedAt: String?
+    /// Why the last sync failed or was incomplete, as a code to translate.
+    let lastError: String?
+    /// Upcoming periods this calendar closes.
+    let blocks: Int
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, site, blocks
+        case lastSyncedAt = "last_synced_at"
+        case lastError = "last_error"
+    }
+
+    var lastSyncedDate: Date? {
+        guard let lastSyncedAt else { return nil }
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f.date(from: lastSyncedAt)
+    }
+}
+
+enum CalendarSyncAction {
+    case load
+    case add(url: String, name: String)
+    case sync
+    /// Replace the export link; the old one stops working.
+    case reset
+    case remove(feedID: String)
+}
+
+/// A refusal the host can act on; `code` picks the translated message.
+struct CalendarSyncError: Error {
+    let code: String?
 }
 
 /// What a calendar edit does to the selected days' prices. Three states, because

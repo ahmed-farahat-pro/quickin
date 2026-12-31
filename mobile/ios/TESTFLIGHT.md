@@ -67,3 +67,4 @@ xcrun altool --upload-app -t ios -f build/export/QuickIn.ipa \
 - **Backend:** the app already points at `https://quickin-backend.vercel.app` (see `Sources/Config.swift`). Make sure that backend is live before testers use auth.
 - **Google / Apple sign-in:** when you wire these later, the Apple **App ID** and the **Google iOS client** must use the new bundle id `com.quickin.ahmed` (not the old `com.quickin.app`).
 - I cannot enter Apple credentials or run the signed upload for you — that's the one manual step above.
+

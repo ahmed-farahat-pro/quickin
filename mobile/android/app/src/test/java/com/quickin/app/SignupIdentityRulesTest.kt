@@ -162,7 +162,7 @@ class SignupIdentityRulesTest {
 
     @Test
     fun `each missing piece is reported under the API's field key`() {
-        val problems = SignupIdentityRules.problems("", IdDocType.Passport, "x", false, false)
+        val problems = SignupIdentityRules.problems("", IdDocType.Passport, " ", false, false)
         assertEquals(SignupIdentityRules.Problem.PhoneMissing, problems["phone"])
         assertEquals(SignupIdentityRules.Problem.IdNumber, problems["id_number"])
         assertEquals(SignupIdentityRules.Problem.FrontMissing, problems["id_front"])

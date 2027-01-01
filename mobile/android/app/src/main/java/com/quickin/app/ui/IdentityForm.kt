@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.quickin.app.AuthViewModel
 import com.quickin.app.CompleteIdentityUiState
+import com.quickin.app.DocumentNumberRules
 import com.quickin.app.IdDocType
 import com.quickin.app.PhoneRules
 import com.quickin.app.R
@@ -150,10 +151,7 @@ fun IdentityFormFields(
         }
     val idNumberError = serverErrors[SignupIdentityRules.FIELD_ID_NUMBER]
         ?: if (form.idNumberTouched && problems.containsKey(SignupIdentityRules.FIELD_ID_NUMBER)) {
-            stringResource(
-                if (form.docType == IdDocType.NationalId) R.string.identity_id_number_national
-                else R.string.identity_id_number_other
-            )
+            stringResource(R.string.identity_id_number_required)
         } else null
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -207,14 +205,14 @@ fun IdentityFormFields(
             value = form.idNumber,
             onValueChange = {
                 // Arabic-Indic digits are digits; fold them so the number reads the same everywhere.
-                form.idNumber = PhoneRules.toAsciiDigits(it).take(32)
+                form.idNumber = PhoneRules.toAsciiDigits(it).take(DocumentNumberRules.MAX_CHARS)
                 if (form.idNumberTouched) form.idNumberTouched = false
                 onFieldEdited(SignupIdentityRules.FIELD_ID_NUMBER)
             },
             label = stringResource(R.string.identity_id_number),
             icon = Icons.Filled.Badge,
             enabled = enabled,
-            keyboardType = if (form.docType == IdDocType.NationalId) KeyboardType.Number else KeyboardType.Ascii,
+            keyboardType = KeyboardType.Text,
             capitalization = KeyboardCapitalization.Characters,
             error = idNumberError,
             onFocusLost = { form.idNumberTouched = true }

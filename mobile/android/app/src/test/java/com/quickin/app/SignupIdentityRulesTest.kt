@@ -67,34 +67,16 @@ class SignupIdentityRulesTest {
     // ---- DocumentNumberRules ------------------------------------------------------------------
 
     @Test
-    fun `a national ID is exactly 14 digits`() {
-        assertNull(DocumentNumberRules.problemWith("29801011234567", IdDocType.NationalId))
-        assertNull(DocumentNumberRules.problemWith("2980 1011 2345-67", IdDocType.NationalId))
-        assertNull(DocumentNumberRules.problemWith("٢٩٨٠١٠١١٢٣٤٥٦٧", IdDocType.NationalId))
-        assertEquals(
-            DocumentNumberRules.Problem.NationalIdLength,
-            DocumentNumberRules.problemWith("2980101123456", IdDocType.NationalId)
-        )
-        assertEquals(
-            DocumentNumberRules.Problem.NationalIdDigitsOnly,
-            DocumentNumberRules.problemWith("A2980101123456", IdDocType.NationalId)
-        )
-        assertEquals(DocumentNumberRules.Problem.Empty, DocumentNumberRules.problemWith("  ", IdDocType.NationalId))
+    fun `a number from any country is accepted whatever its format`() {
+        listOf("29801011234567", "٢٩٨٠١٠١١٢٣٤٥٦٧", "1012345678", "784-1990-1234567-1", "12345678z", "A12/345", "A1")
+            .forEach { assertNull(it, DocumentNumberRules.problemWith(it)) }
     }
 
     @Test
-    fun `a passport or residence permit is 5 to 24 letters and digits`() {
-        assertNull(DocumentNumberRules.problemWith("a12345", IdDocType.Passport))
-        assertNull(DocumentNumberRules.problemWith("RP-99 8877", IdDocType.ResidencePermit))
-        assertEquals(DocumentNumberRules.Problem.Length, DocumentNumberRules.problemWith("A123", IdDocType.Passport))
-        assertEquals(
-            DocumentNumberRules.Problem.Length,
-            DocumentNumberRules.problemWith("A".repeat(25), IdDocType.Passport)
-        )
-        assertEquals(
-            DocumentNumberRules.Problem.Characters,
-            DocumentNumberRules.problemWith("A12/345", IdDocType.Passport)
-        )
+    fun `only an empty or absurdly long number is refused`() {
+        assertEquals(DocumentNumberRules.Problem.Empty, DocumentNumberRules.problemWith("  "))
+        assertNull(DocumentNumberRules.problemWith("A".repeat(64)))
+        assertEquals(DocumentNumberRules.Problem.Length, DocumentNumberRules.problemWith("A".repeat(65)))
     }
 
     @Test
@@ -164,6 +146,7 @@ class SignupIdentityRulesTest {
     fun `booking refusals are read from the code`() {
         assertEquals(IdentityBlock.Incomplete, IdentityBlock.from("identity_incomplete"))
         assertEquals(IdentityBlock.Rejected, IdentityBlock.from("identity_rejected"))
+        assertEquals(IdentityBlock.Pending, IdentityBlock.from("account_pending"))
         assertNull(IdentityBlock.from(null))
         assertNull(IdentityBlock.from("dates_unavailable"))
     }

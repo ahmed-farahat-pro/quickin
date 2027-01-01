@@ -84,32 +84,24 @@ object PhoneRules {
 
 /**
  * The number on an identity document — the port of `normalizeDocumentNumber` (id-change-core.ts).
- * A national ID is exactly 14 digits; a passport / residence permit is 5–24 letters and digits.
+ * Any format from any country is accepted: the reviewer reads the number against the photo.
  * Spaces and dashes typed for readability are dropped, letters are upper-cased.
  */
 object DocumentNumberRules {
 
-    const val NATIONAL_ID_DIGITS = 14
-    const val MIN_CHARS = 5
-    const val MAX_CHARS = 24
+    const val MAX_CHARS = 64
 
-    enum class Problem { Empty, NationalIdDigitsOnly, NationalIdLength, Characters, Length }
+    enum class Problem { Empty, Length }
 
     /** Upper-cased, spaces/dashes removed, Arabic-Indic digits folded to ASCII. */
     fun canonical(v: String?): String =
         PhoneRules.toAsciiDigits(v.orEmpty()).uppercase().replace(Regex("[\\s-]+"), "")
 
-    /** What is wrong with [v] as a number on a [docType] document, or null when it is fine. */
-    fun problemWith(v: String?, docType: IdDocType): Problem? {
+    /** What is wrong with [v] as a document number, or null when it is fine. */
+    fun problemWith(v: String?): Problem? {
         val raw = canonical(v)
         if (raw.isEmpty()) return Problem.Empty
-        if (docType == IdDocType.NationalId) {
-            if (!raw.all { it in '0'..'9' }) return Problem.NationalIdDigitsOnly
-            if (raw.length != NATIONAL_ID_DIGITS) return Problem.NationalIdLength
-            return null
-        }
-        if (!raw.all { it in '0'..'9' || it in 'A'..'Z' }) return Problem.Characters
-        if (raw.length < MIN_CHARS || raw.length > MAX_CHARS) return Problem.Length
+        if (raw.length > MAX_CHARS) return Problem.Length
         return null
     }
 }
@@ -176,7 +168,9 @@ enum class IdentityBlock(val code: String) {
     /** The account still owes its phone / ID → the "Complete your account" screen. */
     Incomplete("identity_incomplete"),
     /** The ID was rejected → show the message (it carries the reason) and the re-upload flow. */
-    Rejected("identity_rejected");
+    Rejected("identity_rejected"),
+    /** A new account an admin has not accepted yet → it may browse, not book. */
+    Pending("account_pending");
 
     companion object {
         fun from(code: String?): IdentityBlock? = entries.firstOrNull { it.code == code?.trim() }
@@ -210,7 +204,7 @@ object SignupIdentityRules {
             phone.isBlank() -> put(FIELD_PHONE, Problem.PhoneMissing)
             !PhoneRules.isValid(phone) -> put(FIELD_PHONE, Problem.PhoneInvalid)
         }
-        if (DocumentNumberRules.problemWith(idNumber, docType) != null) put(FIELD_ID_NUMBER, Problem.IdNumber)
+        if (DocumentNumberRules.problemWith(idNumber) != null) put(FIELD_ID_NUMBER, Problem.IdNumber)
         if (!hasFront) put(FIELD_ID_FRONT, Problem.FrontMissing)
         if (!hasBack) put(FIELD_ID_BACK, Problem.BackMissing)
     }

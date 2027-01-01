@@ -993,6 +993,21 @@ private fun MainApp() {
         )
     }
 
+    // A booking refused for `account_pending`: an admin has not accepted this new account yet.
+    // Nothing for the guest to do but wait, so the dialog only explains it.
+    if (reserveState.identityBlock == IdentityBlock.Pending) {
+        AlertDialog(
+            onDismissRequest = { bookingsViewModel.resetReserve() },
+            title = { Text(stringResource(R.string.identity_booking_blocked_title)) },
+            text = { Text(stringResource(R.string.identity_booking_pending_body)) },
+            confirmButton = {
+                TextButton(onClick = { bookingsViewModel.resetReserve() }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        )
+    }
+
     // "Complete your account" — BLOCKING. A new account that still owes its phone + ID (a first
     // Google sign-in arrives without them) sees nothing else until it posts them; Back leaves the
     // app rather than slipping past, and signing out stays possible. Re-checked on every launch by

@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.quickin.app.AvatarImage
+import com.quickin.app.DocumentNumberRules
 import com.quickin.app.IdChangeState
 import com.quickin.app.IdDocumentType
 import com.quickin.app.NameRules
@@ -366,7 +367,7 @@ fun ProfileSettingsScreen(
         )
 
         // Closed on SUCCESS, not on submit. The server is what validates the number
-        // ("A national ID number is 14 digits"), so dismissing the moment the button is
+        // ("Please enter the number on your document"), so dismissing the moment the button is
         // tapped would throw that message away and leave the user with a form that
         // silently did nothing. A filed request is the one unambiguous success signal:
         // canRequest goes false because one is now waiting.
@@ -752,17 +753,10 @@ private fun IdChangeRequestSheet(
 
             SettingsField(
                 value = newNumber,
-                onValueChange = { input ->
-                    // A national ID is digits; the other two are alphanumeric.
-                    newNumber = if (docType == IdDocumentType.NATIONAL_ID) {
-                        input.filter { it.isDigit() }.take(14)
-                    } else {
-                        input.take(24)
-                    }
-                },
+                onValueChange = { newNumber = it.take(DocumentNumberRules.MAX_CHARS) },
                 label = stringResource(R.string.id_change_new_number),
                 icon = Icons.Filled.Badge,
-                keyboardType = if (docType == IdDocumentType.NATIONAL_ID) KeyboardType.Number else KeyboardType.Text
+                keyboardType = KeyboardType.Text
             )
 
             FieldLabel(stringResource(R.string.id_change_photos))

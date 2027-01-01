@@ -7,7 +7,8 @@ import Foundation
 /// What the app decides from it:
 ///   - `identity_complete == false` (a first Google sign-in that hasn't handed
 ///     anything over yet) → the blocking "Complete your account" screen;
-///   - a PENDING document stops nothing — browse and book as normal;
+///   - a PENDING document: an account created since admin approval shipped may
+///     browse, not book (`account_pending`); older accounts are not stopped;
 ///   - a REJECTED one shows the reviewer's reason and a re-upload action, and
 ///     booking is refused until a new document is filed.
 ///
@@ -130,6 +131,8 @@ enum IdentityFieldErrors {
 enum BookingIdentityBlock: String, Equatable {
     case incomplete = "identity_incomplete"
     case rejected = "identity_rejected"
+    /// A new account an admin has not accepted yet: it may browse, not book.
+    case pending = "account_pending"
 
     /// The block and the server's message, or nil for any other response.
     static func parse(status: Int, data: Data) -> (block: BookingIdentityBlock, message: String)? {
@@ -143,27 +146,19 @@ enum BookingIdentityBlock: String, Equatable {
 }
 
 /// The number on an identity document. Twin of `normalizeDocumentNumber` in
-/// the backend's `id-change-core.ts`: a national ID is exactly 14 digits; a
-/// passport or residence permit is 5–24 letters/digits. Spaces and dashes are
-/// readability, not part of the number.
+/// the backend's `id-change-core.ts`: any format from any country is accepted,
+/// because the reviewer reads the number against the photo. Spaces and dashes
+/// are readability, not part of the number.
 enum IDNumberRules {
-    static let nationalIDDigits = 14
-    static let minChars = 5
-    static let maxChars = 24
+    static let maxChars = 64
 
     enum Problem: Equatable {
         case empty
-        case nationalIDDigitsOnly
-        case nationalIDLength
-        case lettersAndDigitsOnly
         case length
 
         var messageKey: String {
             switch self {
             case .empty: return "signupId.error.idNumberRequired"
-            case .nationalIDDigitsOnly: return "signupId.error.nationalIdDigits"
-            case .nationalIDLength: return "signupId.error.nationalIdLength"
-            case .lettersAndDigitsOnly: return "signupId.error.idNumberChars"
             case .length: return "signupId.error.idNumberLength"
             }
         }
@@ -176,20 +171,10 @@ enum IDNumberRules {
             .filter { $0 != " " && $0 != "-" && !$0.isNewline && $0 != "\t" }
     }
 
-    /// `docType` is the request value (`national_id` / `passport` / `residence_permit`).
-    static func problem(_ raw: String, docType: String) -> Problem? {
+    static func problem(_ raw: String) -> Problem? {
         let value = canonical(raw)
         if value.isEmpty { return .empty }
-        if docType == "national_id" {
-            if !value.allSatisfy({ $0.isASCII && $0.isNumber }) { return .nationalIDDigitsOnly }
-            if value.count != nationalIDDigits { return .nationalIDLength }
-            return nil
-        }
-        if !value.allSatisfy({ $0.isASCII && ($0.isNumber || ($0.isLetter && $0.isUppercase)) }) {
-            return .lettersAndDigitsOnly
-        }
-        if value.count < minChars || value.count > maxChars { return .length }
-        return nil
+        return value.count > maxChars ? .length : nil
     }
 }
 

@@ -69,8 +69,8 @@ final class IDChangeRequestModel: ObservableObject {
 
     /// Encode the staged photos and file the request.
     ///
-    /// Validation of the NUMBER is left to the server on purpose: the rules (14 digits
-    /// for a national ID, alphanumeric bounds otherwise) live in one shared core that
+    /// Validation of the NUMBER is left to the server on purpose: the rules (any
+    /// format, up to 64 characters) live in one shared core that
     /// both the mobile API and the admin console read, and a second copy here would be
     /// a third place for them to drift.
     func submit() async -> IDChangeState? {
@@ -210,7 +210,7 @@ struct IDChangeRequestView: View {
             TextField(loc.t("idChange.newNumber.placeholder"), text: $model.newNumber)
                 // A national ID is digits; the other two are alphanumeric. The keyboard
                 // follows the choice so the common case needs no letter keys.
-                .keyboardType(model.docType == .nationalID ? .numberPad : .default)
+                .keyboardType(.default)
                 .textInputAutocapitalization(.characters)
                 .disableAutocorrection(true)
                 .foregroundStyle(Color.qkInk)

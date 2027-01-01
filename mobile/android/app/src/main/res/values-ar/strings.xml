@@ -1167,13 +1167,12 @@
     <string name="explore_km_marker">كم %1$s</string>
     <!-- Signup identity: phone + ID at signup, Complete your account, rejected-ID notice. -->
     <string name="identity_section_title">الهاتف والهوية</string>
-    <string name="identity_section_intro">يتم التحقق من كل حساب جديد في Quick In. أضف رقم هاتفك وصورة لوجهي بطاقة هويتك. سيراجعها فريقنا، ويمكنك التصفح والحجز في هذه الأثناء.</string>
+    <string name="identity_section_intro">يتم التحقق من كل حساب جديد في Quick In. أضف رقم هاتفك وصورة لوجهي بطاقة هويتك. سيراجعها فريقنا، ويمكنك التصفح في هذه الأثناء، والحجز بعد الموافقة على حسابك.</string>
     <string name="identity_phone">رقم الهاتف</string>
     <string name="identity_phone_required">رقم الهاتف مطلوب</string>
     <string name="identity_phone_invalid">أدخل رقم هاتف صحيحًا، مثل 010 1234 5678</string>
     <string name="identity_id_number">رقم المستند</string>
-    <string name="identity_id_number_national">رقم الهوية الوطنية مكوّن من 14 رقمًا</string>
-    <string name="identity_id_number_other">استخدم من 5 إلى 24 حرفًا ورقمًا</string>
+    <string name="identity_id_number_required">أدخل الرقم المكتوب على المستند</string>
     <string name="identity_front_required">أضف صورة للوجه الأمامي من هويتك</string>
     <string name="identity_back_required">أضف صورة للوجه الخلفي من هويتك</string>
     <string name="identity_required_hint">أضف رقم هاتفك ورقم المستند وصورتي الهوية للمتابعة.</string>
@@ -1186,6 +1185,7 @@
     <string name="identity_rejected_body_no_reason">ارفع هوية جديدة لتتمكن من الحجز.</string>
     <string name="identity_reupload">رفع هوية جديدة</string>
     <string name="identity_booking_blocked_title">لا يمكنك الحجز بعد</string>
+    <string name="identity_booking_pending_body">حسابك في انتظار الموافقة. يمكنك التصفح الآن، وسنُعلمك فور تمكّنك من الحجز.</string>
 
     <!-- App guide (onboarding walkthrough) — mobile/APP-GUIDE-SPEC.md -->
     <string name="guide_welcome_title">أهلاً بك في QuickIn</string>

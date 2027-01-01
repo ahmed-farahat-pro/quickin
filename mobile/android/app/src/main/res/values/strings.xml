@@ -1179,13 +1179,12 @@
     <string name="explore_km_marker">km %1$s</string>
     <!-- Signup identity: phone + ID at signup, Complete your account, rejected-ID notice. -->
     <string name="identity_section_title">Phone &amp; identity</string>
-    <string name="identity_section_intro">Every new Quick In account is verified. Add your phone number and a photo of both sides of your ID. Our team reviews it, and you can browse and book meanwhile.</string>
+    <string name="identity_section_intro">Every new Quick In account is verified. Add your phone number and a photo of both sides of your ID. Our team reviews it, and you can browse meanwhile. You can book once your account is approved.</string>
     <string name="identity_phone">Phone number</string>
     <string name="identity_phone_required">Phone number is required</string>
     <string name="identity_phone_invalid">Enter a valid phone number, like 010 1234 5678</string>
     <string name="identity_id_number">Document number</string>
-    <string name="identity_id_number_national">A national ID number is 14 digits</string>
-    <string name="identity_id_number_other">Use 5 to 24 letters and numbers</string>
+    <string name="identity_id_number_required">Enter the number on your document</string>
     <string name="identity_front_required">Add a photo of the front of your ID</string>
     <string name="identity_back_required">Add a photo of the back of your ID</string>
     <string name="identity_required_hint">Add your phone number, document number and both ID photos to continue.</string>
@@ -1198,6 +1197,7 @@
     <string name="identity_rejected_body_no_reason">Upload a new ID to book.</string>
     <string name="identity_reupload">Upload a new ID</string>
     <string name="identity_booking_blocked_title">Can\'t book yet</string>
+    <string name="identity_booking_pending_body">Your account is awaiting approval. You can browse now, and we\'ll notify you as soon as you can book.</string>
 
     <!-- App guide (onboarding walkthrough) — mobile/APP-GUIDE-SPEC.md -->
     <string name="guide_welcome_title">Welcome to QuickIn</string>

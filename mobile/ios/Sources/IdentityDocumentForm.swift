@@ -150,7 +150,7 @@ final class IdentityDocumentDraft: ObservableObject {
             }
         }
         if includeDocument {
-            if let problem = IDNumberRules.problem(idNumber, docType: docType.rawValue) {
+            if let problem = IDNumberRules.problem(idNumber) {
                 found[.idNumber] = L.t(problem.messageKey)
             }
             if frontImage == nil { found[.idFront] = L.t("signupId.error.frontRequired") }
@@ -245,12 +245,10 @@ struct IdentityDocumentFields: View {
             textField(
                 title: loc.t("signupId.idNumber"),
                 text: $draft.idNumber,
-                placeholder: loc.t(draft.docType == .nationalID
-                                   ? "signupId.idNumber.placeholderNational"
-                                   : "signupId.idNumber.placeholder"),
+                placeholder: loc.t("signupId.idNumber.placeholder"),
                 systemImage: "person.text.rectangle",
                 contentType: nil,
-                keyboard: draft.docType == .nationalID ? .numberPad : .asciiCapable,
+                keyboard: .default,
                 capitalization: .characters,
                 error: draft.errors[.idNumber]
             )

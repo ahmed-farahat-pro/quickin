@@ -1655,6 +1655,8 @@ struct ListingDetailView: View {
             case .rejected:
                 reserveError = message.isEmpty ? nil : message
                 afterReviewCloses { reuploadReason = message }
+            case .pending:
+                reserveError = loc.t("signupId.pendingBooking")
             }
             // The cached account was stale — re-read it so the notices match.
             Task { await auth.refreshSession() }

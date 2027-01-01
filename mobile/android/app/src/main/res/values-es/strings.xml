@@ -1056,13 +1056,12 @@
     <string name="explore_km_marker">km %1$s</string>
     <!-- Signup identity: phone + ID at signup, Complete your account, rejected-ID notice. -->
     <string name="identity_section_title">Teléfono e identidad</string>
-    <string name="identity_section_intro">Todas las cuentas nuevas de Quick In se verifican. Añade tu número de teléfono y una foto de ambas caras de tu documento. Nuestro equipo lo revisará y, mientras tanto, puedes explorar y reservar.</string>
+    <string name="identity_section_intro">Todas las cuentas nuevas de Quick In se verifican. Añade tu número de teléfono y una foto de ambas caras de tu documento. Nuestro equipo lo revisará y, mientras tanto, puedes explorar. Podrás reservar cuando se apruebe tu cuenta.</string>
     <string name="identity_phone">Número de teléfono</string>
     <string name="identity_phone_required">El número de teléfono es obligatorio</string>
     <string name="identity_phone_invalid">Introduce un número de teléfono válido, como 010 1234 5678</string>
     <string name="identity_id_number">Número del documento</string>
-    <string name="identity_id_number_national">Un número de DNI nacional tiene 14 dígitos</string>
-    <string name="identity_id_number_other">Usa entre 5 y 24 letras y números</string>
+    <string name="identity_id_number_required">Introduce el número de tu documento</string>
     <string name="identity_front_required">Añade una foto del anverso de tu documento</string>
     <string name="identity_back_required">Añade una foto del reverso de tu documento</string>
     <string name="identity_required_hint">Añade tu teléfono, el número del documento y las dos fotos para continuar.</string>
@@ -1075,6 +1074,7 @@
     <string name="identity_rejected_body_no_reason">Sube un documento nuevo para reservar.</string>
     <string name="identity_reupload">Subir un documento nuevo</string>
     <string name="identity_booking_blocked_title">Aún no puedes reservar</string>
+    <string name="identity_booking_pending_body">Tu cuenta está pendiente de aprobación. Puedes explorar ahora y te avisaremos en cuanto puedas reservar.</string>
 
     <!-- App guide (onboarding walkthrough) — mobile/APP-GUIDE-SPEC.md -->
     <string name="guide_welcome_title">Bienvenido a QuickIn</string>

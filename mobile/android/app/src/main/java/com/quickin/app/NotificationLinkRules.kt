@@ -56,11 +56,12 @@ object NotificationLinkRules {
         }
 
         val segs = s.split('/').filter { it.isNotBlank() }
+            .let { if (it.firstOrNull()?.lowercase() in Config.WEB_LOCALES) it.drop(1) else it }
         val route = segs.getOrNull(0)?.lowercase() ?: return null
         val id = segs.getOrNull(1)
 
         return when (route) {
-            "explore", "listing", "listings" ->
+            "explore", "listing", "listings", "l" ->
                 id?.let { DeepLink.Listing(it, focusComments = CommentRules.wantsComments(fragment, focusParam(query))) }
             "reservation" -> id?.let { DeepLink.Reservation(it) }
             "reservations" -> if (id != null) DeepLink.Reservation(id) else DeepLink.Tab(TAB_RESERVATIONS)

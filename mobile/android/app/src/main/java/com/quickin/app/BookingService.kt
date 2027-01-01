@@ -596,6 +596,8 @@ object BookingService {
                 items.add(
                     HostEarningItem(
                         bookingId = e.optStringOr("booking_id", ""),
+                        listingId = e.optStringOrNull("listing_id")?.takeUnless { it.isBlank() },
+                        image = e.optStringOrNull("image")?.takeUnless { it.isBlank() },
                         title = e.optStringOr("title", ""),
                         checkIn = e.optStringOr("check_in", ""),
                         checkOut = e.optStringOr("check_out", ""),
@@ -1437,6 +1439,8 @@ object BookingService {
 
     private fun parseHostBooking(o: JSONObject): HostBooking = HostBooking(
         id = o.optStringOr("id", ""),
+        listingId = o.optStringOrNull("listing_id")?.takeUnless { it.isBlank() },
+        image = o.optStringOrNull("image")?.takeUnless { it.isBlank() },
         // Null-safe: a pending request has no code yet — it must read back as null, not "null".
         reservationCode = o.optStringOrNull("reservation_code"),
         title = o.optStringOr("title", ""),

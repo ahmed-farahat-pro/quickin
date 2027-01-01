@@ -24,7 +24,7 @@ object ShareLinks {
 
     /**
      * The public stay-pass page for a reservation, keyed by its human reservation CODE (not the
-     * internal id), e.g. `https://quickin-frontend.vercel.app/stay/QK-AB12CD`. This is what the
+     * internal id), e.g. `https://www.quickin-eg.com/stay/QK-AB12CD`. This is what the
      * in-app QR encodes so a scan (or a tap on the card) opens the deployed pass page.
      *
      * Returns **null** when there is no usable code. A reservation only gets a code once the host
@@ -76,7 +76,7 @@ fun openLink(context: Context, url: String?) {
 
 /**
  * An inbound deep link resolved from an incoming `VIEW` intent — either an App Link
- * (`https://quickin-frontend.vercel.app/explore/{id}`) or the custom-scheme fallback
+ * (`https://www.quickin-eg.com/explore/{id}`, or `/l/{id}` from an ad) or the custom-scheme fallback
  * (`quickin://explore/{id}`). Parsing is forgiving: anything we don't recognize yields `null`
  * so the caller can simply open the app normally (no crash on a garbage link).
  */
@@ -92,7 +92,7 @@ sealed interface DeepLink {
     companion object {
         /**
          * Parses [uri] into a [DeepLink], or returns null when it isn't one of ours. Accepts both
-         * the verified https App Links (host must be [Config.SHARE_WEB_HOST]) and the custom
+         * the verified https App Links (host must be in [Config.SHARE_WEB_HOSTS]) and the custom
          * [Config.DEEP_LINK_SCHEME] scheme. The first path segment selects the kind; the second
          * is the entity id (e.g. `/explore/{id}`, or `quickin://explore/{id}` where "explore" is
          * the URI host).
@@ -119,7 +119,8 @@ sealed interface DeepLink {
             val (kind, id) = when (scheme) {
                 "https", "http" -> {
                     // Only our website host is honored; foreign https links aren't deep links.
-                    if (!uri.host.equals(Config.SHARE_WEB_HOST, ignoreCase = true)) return null
+                    if (uri.host?.lowercase() !in Config.SHARE_WEB_HOSTS) return null
+                    if (segments.firstOrNull()?.lowercase() in Config.WEB_LOCALES) segments.removeAt(0)
                     val kind = segments.getOrNull(0)?.lowercase() ?: return null
                     val id = segments.getOrNull(1) ?: return null
                     kind to id
@@ -142,7 +143,7 @@ sealed interface DeepLink {
 
             if (id.isBlank()) return null
             return when (kind) {
-                "explore", "listing", "listings" -> Listing(
+                "explore", "listing", "listings", "l" -> Listing(
                     id,
                     focusComments = CommentRules.wantsComments(
                         uri.fragment,

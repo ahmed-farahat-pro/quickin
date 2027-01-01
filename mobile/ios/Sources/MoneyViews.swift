@@ -143,7 +143,10 @@ struct HostEarningsView: View {
         } else {
             VStack(spacing: 12) {
                 ForEach(earnings.recent) { item in
-                    EarningRow(item: item)
+                    // Tapping a payment opens the listing it was for.
+                    HostListingLink(listingID: item.listingId) {
+                        EarningRow(item: item)
+                    }
                 }
             }
         }
@@ -196,10 +199,12 @@ private struct EarningRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
+            HostListingThumb(url: item.image)
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title ?? loc.t("money.receipt"))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Color.qkInk)
+                    .multilineTextAlignment(.leading)
                     .lineLimit(2)
                 if !item.dateRangeText.isEmpty {
                     Text(item.dateRangeText)

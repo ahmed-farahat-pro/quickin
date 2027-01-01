@@ -115,11 +115,11 @@ object Config {
 
 Other `Config.kt` constants:
 
-- **`SHARE_WEB_BASE_URL` = `https://quickin-frontend.vercel.app`** (`Config.kt:64`) and
-  **`SHARE_WEB_HOST` = `quickin-frontend.vercel.app`** (`Config.kt:67`). Deliberately the public
+- **`SHARE_WEB_BASE_URL` = `https://www.quickin-eg.com`** and **`SHARE_WEB_HOSTS`** (that host, the
+  bare domain and the older `quickin-frontend.vercel.app`). Deliberately the public
   **website** origin, NOT the API origin — so shared links land a recipient on the site (and open
-  the app via App Links if installed). Used by `ShareLinks` (`Share.kt`). `SHARE_WEB_HOST` is
-  mirrored by the App Links `<intent-filter>` in the manifest.
+  the app via App Links if installed). Used by `ShareLinks` (`Share.kt`). The
+  verifiable hosts are mirrored by the App Links `<intent-filter>` in the manifest.
 - **`DEEP_LINK_SCHEME` = `quickin`** (`Config.kt:70`) — custom-scheme fallback, e.g.
   `quickin://explore/{id}`.
 - **`ID_OCR_BASE_URL` = `http://192.168.8.24:8000`** (`Config.kt:25`) — local Python/EasyOCR server
@@ -397,7 +397,7 @@ to the same value to enable native Google Maps; otherwise osmdroid is used.
   `QuickInMessagingService`.
 - **ID OCR (separate host):** `IDScanService` hits `Config.ID_OCR_BASE_URL`
   (`http://192.168.8.24:8000`), a local Python/EasyOCR server — NOT the Vercel backend.
-- **Share links** point at the **website** (`SHARE_WEB_BASE_URL = quickin-frontend.vercel.app`), not
+- **Share links** point at the **website** (`SHARE_WEB_BASE_URL = www.quickin-eg.com`), not
   the API; App Links re-open them in the app.
 
 ---
@@ -436,10 +436,12 @@ to the same value to enable native Google Maps; otherwise osmdroid is used.
     `Configuration.getInstance().userAgentValue = packageName` before any MapView, or OSM tile
     servers reject requests (`MainActivity.kt:132`).
 11. **App Links need `assetlinks.json`.** The `autoVerify` https intent-filter
-    (host `quickin-frontend.vercel.app`) only opens the app once the website serves a matching
-    `/.well-known/assetlinks.json` listing this package + the release signing SHA-256. Until then
+    (hosts `www.quickin-eg.com` and `quickin-frontend.vercel.app`) only opens the app once the website serves a matching
+    `/.well-known/assetlinks.json` listing this package + the Play app signing SHA-256
+    (the website's `ANDROID_APP_LINK_SHA256` env var). Until then
     https links just open in the browser (land on the site) — never broken. The `quickin://` scheme
-    is the no-verification fallback.
+    is the no-verification fallback. Ads use `https://www.quickin-eg.com/l/<listing id>`: it opens
+    the app, or the store when the app is missing.
 12. **Committed secrets.** `Config.kt` ships real-looking `GOOGLE_CLIENT_ID` and `MAPS_API_KEY`
     values, and the dev keystore passwords are committed defaults in `build.gradle.kts`. Fine for a
     prototype; rotate before any real release.

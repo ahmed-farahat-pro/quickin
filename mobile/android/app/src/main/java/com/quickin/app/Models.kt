@@ -1201,6 +1201,10 @@ data class CancellationQuote(
  */
 data class HostBooking(
     val id: String,
+    /** The listing this request is for, so the card can open it. Null on an older backend. */
+    val listingId: String? = null,
+    /** The listing's cover photo; null when it has none. */
+    val image: String? = null,
     /** The "QK-…" code, or null while this request is still pending (no code issued yet). */
     val reservationCode: String?,
     val title: String,
@@ -1520,6 +1524,10 @@ data class HostEarnings(
  */
 data class HostEarningItem(
     val bookingId: String,
+    /** The listing this money is for, so the row can open it. Null on an older backend. */
+    val listingId: String? = null,
+    /** The listing's cover photo; null when it has none. */
+    val image: String? = null,
     val title: String,
     val checkIn: String,
     val checkOut: String,

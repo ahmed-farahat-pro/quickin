@@ -84,6 +84,19 @@ check(dest("quickin://reservations") == .reservations, "quickin://reservations �
 check(dest("https://evil.example.com/explore/\(id)") == nil, "foreign host → nothing")
 check(dest("mailto:someone@example.com") == nil, "foreign scheme → nothing")
 
+print("\nAd links and the custom domain")
+func link(_ s: String) -> AppLinks.Destination? { AppLinks.destination(from: URL(string: s)!) }
+check(AppLinks.listing(id).absoluteString == "https://www.quickin-eg.com/explore/\(id)", "shares use the custom domain")
+check(link("https://www.quickin-eg.com/l/\(id)") == .listing(id: id), "ad link → listing")
+check(link("https://www.quickin-eg.com/l/\(id)?utm_source=instagram") == .listing(id: id), "ad link with tags → listing")
+check(link("https://www.quickin-eg.com/ar/l/\(id)") == .listing(id: id), "ad link with a locale → listing")
+check(link("https://www.quickin-eg.com/en/explore/\(id)") == .listing(id: id), "address-bar link → listing")
+check(link("https://quickin-eg.com/explore/\(id)") == .listing(id: id), "bare domain → listing")
+check(link("https://quickin-frontend.vercel.app/explore/\(id)") == .listing(id: id), "old shared link → listing")
+check(link("https://www.quickin-eg.com/en") == nil, "locale alone → nothing")
+check(link("https://www.quickin-eg.com/links") == nil, "/links is not an ad link")
+check(link("https://quickin-eg.com.evil.example/l/\(id)") == nil, "look-alike host → nothing")
+
 print("\nHost event notifications (listing approved/rejected, new review)")
 check(dest("/explore/\(id)", type: "listing_approved", isHost: true) == .listing(id: id, focusComments: false), "listing approved → the live listing")
 check(dest("/explore/\(id)#reviews", type: "new_review", isHost: true) == .listing(id: id, focusComments: false), "new review → the listing (#reviews is not #comments)")

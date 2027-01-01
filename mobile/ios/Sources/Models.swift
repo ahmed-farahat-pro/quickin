@@ -696,6 +696,11 @@ extension Booking {
 /// title/location so the requests list renders without a second fetch.
 struct HostBooking: Codable, Identifiable, Hashable {
     let id: String
+    /// The listing this request is for, so the card can open it. `nil` on an
+    /// older response that omitted it — the card is then not tappable.
+    var listingId: String? = nil
+    /// The listing's cover photo; `nil` when it has none.
+    var image: String? = nil
     let reservationCode: String?
     let title: String?
     let location: String?
@@ -737,7 +742,8 @@ struct HostBooking: Codable, Identifiable, Hashable {
     var hostCanCancel: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, title, location, guests, status
+        case id, title, location, guests, status, image
+        case listingId = "listing_id"
         case acceptBlocked = "accept_blocked"
         case hostCanCancel = "host_can_cancel"
         case guestName = "guest_name"
@@ -2239,6 +2245,11 @@ struct HostEarnings: Decodable, Hashable {
 /// `status` is `"paid_out"` (settled) or `"upcoming"` (awaiting payout).
 struct HostEarningItem: Decodable, Identifiable, Hashable {
     let bookingId: String
+    /// The listing this money is for, so the row can open it. `nil` on an older
+    /// backend — the row is then not tappable.
+    let listingId: String?
+    /// The listing's cover photo; `nil` when it has none.
+    let image: String?
     let title: String?
     let checkIn: String?
     let checkOut: String?
@@ -2267,7 +2278,8 @@ struct HostEarningItem: Decodable, Identifiable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case bookingId = "booking_id"
-        case title
+        case listingId = "listing_id"
+        case title, image
         case checkIn = "check_in"
         case checkOut = "check_out"
         case gross, net, status, cancelled, refundPercent
@@ -2277,6 +2289,8 @@ struct HostEarningItem: Decodable, Identifiable, Hashable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         bookingId = try c.decode(String.self, forKey: .bookingId)
+        listingId = try c.decodeIfPresent(String.self, forKey: .listingId)
+        image = try c.decodeIfPresent(String.self, forKey: .image)
         title = try c.decodeIfPresent(String.self, forKey: .title)
         checkIn = try c.decodeIfPresent(String.self, forKey: .checkIn)
         checkOut = try c.decodeIfPresent(String.self, forKey: .checkOut)

@@ -34,6 +34,7 @@
 		348BFA91AEDA9E9723B2D04D /* ListingRoomPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31A17AB24E53CBBC0D0E5F4B /* ListingRoomPolicy.swift */; };
 		34D8D7D5BE057ADAEC4FBD58 /* SignupFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66BC6F0EB80642F727BE92B7 /* SignupFlow.swift */; };
 		354814D8E5D68EFEFF25D780 /* GrowthViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28C85D0303F9DBD6A8B43955 /* GrowthViews.swift */; };
+		7A1E4C0B92D84F6AB3C5D101 /* HostListingLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1E4C0B92D84F6AB3C5D102 /* HostListingLink.swift */; };
 		3625CCC97E934F5DD1F07DC6 /* HostTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3919DCF5B8DE3B1E29F7C94C /* HostTabs.swift */; };
 		36CD78C15BD27AA964B9504B /* ListingsMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2009920185CD3646C275D761 /* ListingsMapView.swift */; };
 		386FD4149BBB3E15F527DD08 /* ReviewService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F062E400006FB206A7F4885D /* ReviewService.swift */; };
@@ -159,6 +160,7 @@
 		36F97DE8F4079B86A5E97472 /* CompleteProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompleteProfileView.swift; sourceTree = "<group>"; };
 		38389AAB5C4E32B05C3A4C56 /* HostDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostDashboardView.swift; sourceTree = "<group>"; };
 		38A7C9ACBD163ACDA9738216 /* ListingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListingsViewModel.swift; sourceTree = "<group>"; };
+		7A1E4C0B92D84F6AB3C5D102 /* HostListingLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostListingLink.swift; sourceTree = "<group>"; };
 		3919DCF5B8DE3B1E29F7C94C /* HostTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostTabs.swift; sourceTree = "<group>"; };
 		3A5B90D8EF82A01004435E01 /* ListingCommentsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListingCommentsService.swift; sourceTree = "<group>"; };
 		3E0108390AF733FB6E68867A /* PasswordStrengthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasswordStrengthView.swift; sourceTree = "<group>"; };
@@ -316,6 +318,7 @@
 				C8FC4D89CCCC602E89B57093 /* HostGuestQuestionsView.swift */,
 				8DC9CD43DD80B4E326D6879B /* HostProfileView.swift */,
 				CB52C8948744ACE9887DB2B9 /* HostService.swift */,
+				7A1E4C0B92D84F6AB3C5D102 /* HostListingLink.swift */,
 				3919DCF5B8DE3B1E29F7C94C /* HostTabs.swift */,
 				C3D5ECA9D1875567A60ABB71 /* HostWelcomeRules.swift */,
 				534A1FBDA698E580073B5474 /* IDChangeRequestView.swift */,
@@ -535,6 +538,7 @@
 				C092098F9B4FC0D93E7828A4 /* HostGuestQuestionsView.swift in Sources */,
 				0B6A66D317E61B089C5BCBFF /* HostProfileView.swift in Sources */,
 				0D147128BEE051F5D60C0E62 /* HostService.swift in Sources */,
+				7A1E4C0B92D84F6AB3C5D101 /* HostListingLink.swift in Sources */,
 				3625CCC97E934F5DD1F07DC6 /* HostTabs.swift in Sources */,
 				961C121875F5CDE9C4B8310E /* HostWelcomeRules.swift in Sources */,
 				22E6E80C1811D262F135C0C0 /* IDChangeRequestView.swift in Sources */,

@@ -1380,7 +1380,9 @@ private fun MainApp() {
         HostEarningsScreen(
             state = hostEarningsState,
             onBack = { showEarnings = false },
-            onLoad = moneyViewModel::loadEarnings
+            onLoad = moneyViewModel::loadEarnings,
+            onOpenListing = hostViewModel::openGuestPreview,
+            guestPreviewState = guestPreviewState
         )
         return
     }
@@ -1613,6 +1615,7 @@ private fun MainApp() {
             // quoted those plus the platform commission. Re-read the guest projection instead
             // (see HostViewModel.openGuestPreview), and present it when it lands.
             onOpenListing = { listing -> hostViewModel.openGuestPreview(listing.id) },
+            onOpenBookingListing = hostViewModel::openGuestPreview,
             guestPreviewState = guestPreviewState,
             onEditListing = { listing -> editingListing = listing },
             onOpenCalendar = { listing -> calendarListing = listing },

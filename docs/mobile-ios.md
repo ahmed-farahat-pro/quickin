@@ -174,7 +174,7 @@ Consistent across all `*Service.swift`:
   - `name: QuickIn`, `bundleIdPrefix: com.quickin`, deployment target **iOS 17.0**, Swift 5.0, portrait-only, iPhone only (`TARGETED_DEVICE_FAMILY: 1`).
   - **SPM packages**: `GoogleMaps` (from 9.0.0) and `Firebase` (from 11.6.0; only `FirebaseMessaging` is linked). First build resolves large binaries → can take minutes.
   - Bundles `GoogleService-Info.plist` as a resource so `FirebaseApp.configure()` finds it.
-  - **Entitlements** regenerated into `QuickIn.entitlements`: `aps-environment: development`, Associated Domains `applinks:quickin-frontend.vercel.app` (Universal Links into the app).
+  - **Entitlements** regenerated into `QuickIn.entitlements`: `aps-environment: development`, Associated Domains `applinks:www.quickin-eg.com` and `applinks:quickin-frontend.vercel.app` (Universal Links into the app).
   - **Info.plist** (`Generated/Info.plist`): custom URL scheme `quickin://`, usage strings (Face ID, camera, photo library, location — location string was required by Apple ITMS-90683 because GoogleMaps references location APIs), `NSAllowsLocalNetworking: true` (so the device can reach the plain-HTTP OCR server), `ITSAppUsesNonExemptEncryption: false` (skips TestFlight export-compliance prompt).
   - `MARKETING_VERSION 1.0.0`, `CURRENT_PROJECT_VERSION 4`, bundle id `com.quickin.ahmed`.
 - **Signing teams** (from `project.yml` + project memory):
@@ -205,7 +205,7 @@ Consistent across all `*Service.swift`:
 - **Auth/OTP flow** mirrors the web's local stack: signup creates an **unverified** user and the backend emails a 6-digit OTP via its own SMTP; `users.email_verified` gates login. An unverified login returns **HTTP 403 `{ needsVerification, email }`** → the app shows `OTPVerificationView`. Verify/resend hit `/api/auth/verify-otp` / `/api/auth/resend-otp`. The session is the stateless HMAC **`qk_token`** bearer (sent as `Authorization: Bearer …`).
 - **Social sign-in**: the app obtains a Google id-token (ASWebAuthenticationSession + PKCE) and POSTs it to `/api/auth/google`, which verifies it and returns `{ token, user }`. Sign in with Apple was removed from every platform.
 - **Push**: APNs → FirebaseMessaging mints an FCM token → `NotificationService.registerDeviceToken` POSTs it to `/api/local/notifications/register`; the backend sends push via FCM HTTP v1. All best-effort.
-- **Deep links**: shared `https://quickin-frontend.vercel.app/…` Universal Links (AASA on the frontend domain) and `quickin://` scheme both route through `DeepLinkRouter`, which resolves the entity via the same `/api/local/*` endpoints.
+- **Deep links**: shared `https://www.quickin-eg.com/…` Universal Links (AASA served by the frontend; `/l/<listing id>` is the ad link) and `quickin://` scheme both route through `DeepLinkRouter`, which resolves the entity via the same `/api/local/*` endpoints.
 - **OCR is the exception**: ID scanning POSTs base64 image data to `Config.idOcrBaseURL` (a **localhost/LAN** server on port 8000), not the Vercel backend.
 
 ---

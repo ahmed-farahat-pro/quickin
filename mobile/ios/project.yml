@@ -44,10 +44,12 @@ targets:
       path: QuickIn.entitlements
       properties:
         aps-environment: development
-        # Universal Links: lets a shared https://quickin-frontend.vercel.app/…
+        # Universal Links: lets a shared https://www.quickin-eg.com/…
         # link open the app instead of Safari (requires the matching AASA file
         # hosted on that domain). See ShareLinks.swift / DeepLinkRouter.swift.
         com.apple.developer.associated-domains:
+          - applinks:www.quickin-eg.com
+          # Links shared from versions before the custom domain.
           - applinks:quickin-frontend.vercel.app
     info:
       path: Generated/Info.plist

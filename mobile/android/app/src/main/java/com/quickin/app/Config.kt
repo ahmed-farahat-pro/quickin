@@ -42,17 +42,25 @@ object Config {
     /**
      * Public **web** origin used to build shareable links. Shared URLs point at the website so a
      * recipient without the app installed lands on the site; with the app installed, the App Links
-     * intent-filters in AndroidManifest.xml (autoVerify, host [SHARE_WEB_HOST]) open the app
+     * intent-filters in AndroidManifest.xml (autoVerify, [SHARE_WEB_HOSTS]) open the app
      * straight to the matching detail screen.
      *
      * This is deliberately the public site domain, NOT [API_BASE_URL] (the backend API origin).
      * The path scheme mirrors the website's routes (see [ShareLinks]):
      *   /explore/{id}  ·  /reservation/{id}
      */
-    const val SHARE_WEB_BASE_URL = "https://quickin-frontend.vercel.app"
+    const val SHARE_WEB_BASE_URL = "https://www.quickin-eg.com"
 
-    /** Host of [SHARE_WEB_BASE_URL]; mirrored by the App Links intent-filters in the manifest. */
-    const val SHARE_WEB_HOST = "quickin-frontend.vercel.app"
+    /**
+     * Every website host whose links open the app. The vercel.app address is what links shared
+     * from older versions carry. The bare domain only redirects to `www`, so it is parsed but left
+     * out of the manifest: it can never verify, and before Android 12 one host that fails
+     * verification fails them all.
+     */
+    val SHARE_WEB_HOSTS = setOf("www.quickin-eg.com", "quickin-eg.com", "quickin-frontend.vercel.app")
+
+    /** Locale prefixes the website puts in front of its paths (`/en/explore/{id}`). */
+    val WEB_LOCALES = setOf("en", "ar", "fr", "es")
 
     /** Custom URL scheme used by the no-verification deep-link fallback, e.g. `quickin://explore/{id}`. */
     const val DEEP_LINK_SCHEME = "quickin"

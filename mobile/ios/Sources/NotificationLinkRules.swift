@@ -16,7 +16,7 @@ import Foundation
 ///                                       old notifications still carry these)
 ///   `/messages`, `/ops`, blank, other → nothing (the row is just marked read)
 ///
-/// Absolute web URLs (`https://quickin-frontend.vercel.app/explore/<id>`) and
+/// Absolute web URLs (`https://www.quickin-eg.com/explore/<id>`) and
 /// the `quickin://` scheme are accepted too: every link is turned into one of
 /// our URLs and parsed by `AppLinks`, so there is exactly one link parser.
 ///

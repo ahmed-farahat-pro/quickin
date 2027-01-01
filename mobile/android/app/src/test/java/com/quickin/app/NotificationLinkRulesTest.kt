@@ -28,6 +28,11 @@ class NotificationLinkRulesTest {
             dest("https://quickin-frontend.vercel.app/explore/abc-123#comments"))
         assertEquals(DeepLink.Listing("abc-123", focusComments = true), dest("quickin://explore/abc-123#comments"))
         assertEquals(DeepLink.Listing("L9"), dest("  /EXPLORE/L9  "))
+        // Ad links, and the locale prefix the website adds.
+        assertEquals(DeepLink.Listing("L9"), dest("https://www.quickin-eg.com/l/L9?utm_source=instagram"))
+        assertEquals(DeepLink.Listing("L9"), dest("https://www.quickin-eg.com/ar/l/L9"))
+        assertEquals(DeepLink.Listing("L9"), dest("https://www.quickin-eg.com/en/explore/L9"))
+        assertNull(dest("https://www.quickin-eg.com/en"))
         // A bare /explore has no listing to open.
         assertNull(dest("/explore"))
     }

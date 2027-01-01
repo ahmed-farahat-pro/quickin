@@ -2,7 +2,7 @@ import Foundation
 
 /// Central builder for the web/share URLs and incoming deep-link parsing.
 ///
-/// Shared links always point at the **web domain** (`quickin-frontend.vercel.app`)
+/// Shared links always point at the **web domain** (`www.quickin-eg.com`)
 /// so they open the website when the app isn't installed, and open the **app**
 /// (Universal Link) when it is. We also accept the custom `quickin://` scheme as
 /// a no-server-config fallback (e.g. `quickin://explore/<id>`).
@@ -10,9 +10,17 @@ import Foundation
 /// Every share URL is derived from a single `webBase` constant so the domain
 /// lives in exactly one place.
 enum AppLinks {
-    /// The public website base. Universal Links are configured for this host
-    /// (`applinks:quickin-frontend.vercel.app`). No trailing slash.
-    static let webBase = "https://quickin-frontend.vercel.app"
+    /// The public website base. No trailing slash.
+    static let webBase = "https://www.quickin-eg.com"
+
+    /// Every host whose links open the app; each `www`/vercel host needs its own
+    /// `applinks:` entry in project.yml. The vercel.app address is what links
+    /// shared from older versions carry. The bare domain only redirects to
+    /// `www`, so iOS cannot verify it, but it still parses.
+    static let webHosts: Set<String> = ["www.quickin-eg.com", "quickin-eg.com", "quickin-frontend.vercel.app"]
+
+    /// Locale prefixes the website puts in front of its paths (`/en/explore/<id>`).
+    static let webLocales: Set<String> = ["en", "ar", "fr", "es"]
 
     /// The custom URL scheme registered in the Info.plist (`CFBundleURLTypes`).
     /// Used for the `quickin://…` fallback that needs no server-side AASA file.
@@ -63,7 +71,8 @@ enum AppLinks {
     /// recognise (so the caller can just open the app normally — no crash).
     ///
     /// Handles both shapes:
-    ///   • Universal Link  — `https://quickin-frontend.vercel.app/explore/<id>`
+    ///   • Universal Link  — `https://www.quickin-eg.com/explore/<id>`
+    ///   • Ad link         — `https://www.quickin-eg.com/l/<id>`
     ///   • Custom scheme   — `quickin://explore/<id>` (host = "explore", path = "/<id>")
     ///
     /// The leading keyword may appear as either the first path component (web) or
@@ -76,7 +85,7 @@ enum AppLinks {
         guard !id.isEmpty else { return nil }
 
         switch keyword {
-        case "explore", "listings", "listing":
+        case "explore", "listings", "listing", "l":
             return .listing(id: id)
         case "reservation", "reservations":
             return .reservation(id: id)
@@ -91,7 +100,8 @@ enum AppLinks {
     ///
     /// The leading keyword may appear as either the first path component (web)
     /// or the URL host (custom scheme), so both are normalised into one list:
-    ///   • `https://quickin-frontend.vercel.app/explore/<id>` → ["explore", "<id>"]
+    ///   • `https://www.quickin-eg.com/explore/<id>`         → ["explore", "<id>"]
+    ///   • `https://www.quickin-eg.com/en/explore/<id>`      → ["explore", "<id>"]
     ///   • `quickin://explore/<id>`                            → ["explore", "<id>"]
     ///   • `quickin://host`                                    → ["host"]
     ///
@@ -100,7 +110,7 @@ enum AppLinks {
     static func pathTokens(from url: URL) -> [String]? {
         let scheme = url.scheme?.lowercased()
         let isWeb = (scheme == "https" || scheme == "http")
-            && (url.host?.lowercased() == host(of: webBase))
+            && webHosts.contains(url.host?.lowercased() ?? "")
         let isCustom = scheme == customScheme
         guard isWeb || isCustom else { return nil }
 
@@ -109,11 +119,9 @@ enum AppLinks {
             tokens.append(host)
         }
         tokens.append(contentsOf: url.pathComponents.filter { $0 != "/" && !$0.isEmpty })
+        if isWeb, let first = tokens.first, webLocales.contains(first.lowercased()) {
+            tokens.removeFirst()
+        }
         return tokens
-    }
-
-    /// Lowercased host of a base URL string (e.g. "quickin-frontend.vercel.app").
-    private static func host(of base: String) -> String {
-        URL(string: base)?.host?.lowercased() ?? base
     }
 }

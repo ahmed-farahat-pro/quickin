@@ -220,6 +220,8 @@ fun HostScreen(
      * [com.quickin.app.GuestPreviewUiState] — so [guestPreviewState] reports that read.
      */
     onOpenListing: (Listing) -> Unit = {},
+    /** The same preview for a booking card, which knows only its listing's id. */
+    onOpenBookingListing: (listingId: String) -> Unit = {},
     /** Which card's guest preview is loading, and why it failed if it did. */
     guestPreviewState: com.quickin.app.GuestPreviewUiState = com.quickin.app.GuestPreviewUiState(),
     /** Opens the full listing editor (every field + photos) from a host listing card. */
@@ -360,7 +362,9 @@ fun HostScreen(
                     onLoad = onLoadBookings,
                     onConfirm = onConfirm,
                     onReject = onReject,
-                    onCancelBooking = onCancelBooking
+                    onCancelBooking = onCancelBooking,
+                    onOpenListing = onOpenBookingListing,
+                    guestPreviewState = guestPreviewState
                 )
                 1 -> ReviewGuestsTab(
                     state = reviewGuestsState,
@@ -1580,6 +1584,8 @@ fun HostReservationsScreen(
     onConfirm: (String) -> Unit,
     onReject: (String) -> Unit,
     onCancelBooking: (String) -> Unit,
+    onOpenListing: (listingId: String) -> Unit = {},
+    guestPreviewState: com.quickin.app.GuestPreviewUiState = com.quickin.app.GuestPreviewUiState(),
     contentPadding: PaddingValues = PaddingValues()
 ) {
     Scaffold(
@@ -1603,7 +1609,9 @@ fun HostReservationsScreen(
                 onLoad = onLoad,
                 onConfirm = onConfirm,
                 onReject = onReject,
-                onCancelBooking = onCancelBooking
+                onCancelBooking = onCancelBooking,
+                onOpenListing = onOpenListing,
+                guestPreviewState = guestPreviewState
             )
         }
     }
@@ -1693,8 +1701,14 @@ private fun RequestsTab(
     onLoad: () -> Unit,
     onConfirm: (String) -> Unit,
     onReject: (String) -> Unit,
-    onCancelBooking: (String) -> Unit
+    onCancelBooking: (String) -> Unit,
+    onOpenListing: (listingId: String) -> Unit,
+    guestPreviewState: com.quickin.app.GuestPreviewUiState
 ) {
+    // The preview state is keyed by listing, and several bookings can share one. Remembering the
+    // card that was tapped keeps its spinner and its error off the others.
+    var openedBookingId by remember { mutableStateOf<String?>(null) }
+
     // Always reload when the tab appears so incoming requests are always fresh.
     androidx.compose.runtime.LaunchedEffect(Unit) {
         onLoad()
@@ -1778,7 +1792,13 @@ private fun RequestsTab(
                                 isActing = state.actingOn == booking.id,
                                 onConfirm = { onConfirm(booking.id) },
                                 onReject = { onReject(booking.id) },
-                                onCancel = { onCancelBooking(booking.id) }
+                                onCancel = { onCancelBooking(booking.id) },
+                                onOpenListing = booking.listingId?.let { id ->
+                                    { openedBookingId = booking.id; onOpenListing(id) }
+                                },
+                                guestPreviewState = guestPreviewState.takeIf {
+                                    openedBookingId == booking.id && it.listingId == booking.listingId
+                                }
                             )
                         }
                     }
@@ -1829,7 +1849,11 @@ private fun HostBookingCard(
     isActing: Boolean,
     onConfirm: () -> Unit,
     onReject: () -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    /** Opens the booked listing; null when the backend didn't say which one it is. */
+    onOpenListing: (() -> Unit)?,
+    /** The preview this card started; null when it started none. */
+    guestPreviewState: com.quickin.app.GuestPreviewUiState?
 ) {
     // Every outcome is announced to the guest — a confirmed stay holds the dates, a
     // rejection or cancellation cannot be taken back — so none is sent on a single tap.
@@ -1841,12 +1865,39 @@ private fun HostBookingCard(
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(booking.title, fontWeight = FontWeight.Bold, color = Ink, fontSize = 16.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                // Which place this is for. Tapping it opens the listing.
+                val opening = guestPreviewState?.isLoading == true
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(
+                            enabled = onOpenListing != null && !opening,
+                            onClickLabel = stringResource(com.quickin.app.R.string.host_questions_view_listing)
+                        ) { onOpenListing?.invoke() }
+                ) {
+                    HostListingThumb(image = booking.image, isOpening = opening)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        booking.title,
+                        fontWeight = FontWeight.Bold,
+                        color = Ink,
+                        fontSize = 16.sp,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
                 // The bucket, not just the status: `bookings.status` reads "confirmed" from
                 // the moment the host taps Accept, so on its own the badge called an unpaid
                 // stay and a paid one the same green "Confirmed". It is the same fold the
                 // chip row above the list runs, so the two always agree.
                 StatusBadge(booking.status, hostBucket = booking.filterBucket)
+            }
+            guestPreviewState?.error?.let { message ->
+                Text(message, color = ErrorRed, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             }
             // Who actually sent this request. It sits directly under the listing title because a
             // host with several requests on the same place has nothing else to tell them apart by.

@@ -415,17 +415,25 @@ struct HostRequestCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(booking.title ?? "Reservation")
-                    .font(.headline)
-                    .foregroundStyle(Color.qkInk)
-                    .lineLimit(1)
-                Spacer()
+            HStack(spacing: 10) {
+                // Which place this is for. Tapping it opens the listing.
+                HostListingLink(listingID: booking.listingId) {
+                    HStack(spacing: 12) {
+                        HostListingThumb(url: booking.image)
+                        Text(booking.title ?? "Reservation")
+                            .font(.headline)
+                            .foregroundStyle(Color.qkInk)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(2)
+                    }
+                }
+                Spacer(minLength: 0)
                 // The bucket, not just the status: `bookings.status` reads "confirmed"
                 // from the moment the host taps Accept, so on its own the badge called
                 // an unpaid stay and a paid one the same green "Confirmed". Same fold
                 // the chip row above the list runs, so the two always agree.
                 StatusBadge(status: booking.bookingStatus, onPhoto: false, hostBucket: booking.filterBucket)
+                    .fixedSize()
             }
             // Who actually sent this request, directly under the listing title — a host with
             // several requests on the same place has nothing else to tell them apart by.

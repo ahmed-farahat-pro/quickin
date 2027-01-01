@@ -38,6 +38,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.quickin.app.CurrencyManager
+import com.quickin.app.GuestPreviewUiState
 import com.quickin.app.GuestReceipt
 import com.quickin.app.HostEarningItem
 import com.quickin.app.HostEarningsUiState
@@ -88,9 +93,16 @@ private val ErrorRed = Color(0xFFB3261E)
 fun HostEarningsScreen(
     state: HostEarningsUiState,
     onBack: () -> Unit,
-    onLoad: () -> Unit
+    onLoad: () -> Unit,
+    /** Opens the listing a payment was for, as a guest sees it. */
+    onOpenListing: (listingId: String) -> Unit = {},
+    guestPreviewState: GuestPreviewUiState = GuestPreviewUiState()
 ) {
     LaunchedEffect(Unit) { onLoad() }
+
+    // The preview state is keyed by listing, and several payments can share one. Remembering the
+    // row that was tapped keeps its spinner and its error off the others.
+    var openedBookingId by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         containerColor = CreamPage,
@@ -211,7 +223,15 @@ fun HostEarningsScreen(
                         )
                     }
                     items(earnings.recent, key = { it.bookingId }) { item ->
-                        EarningRow(item)
+                        EarningRow(
+                            item = item,
+                            onOpenListing = item.listingId?.let { id ->
+                                { openedBookingId = item.bookingId; onOpenListing(id) }
+                            },
+                            guestPreviewState = guestPreviewState.takeIf {
+                                openedBookingId == item.bookingId && it.listingId == item.listingId
+                            }
+                        )
                     }
                 }
             }
@@ -251,23 +271,41 @@ private fun EarningsStatCard(
     }
 }
 
-/** One booking in the earnings breakdown: title + dates + the host's net + a status badge. */
+/**
+ * One booking in the earnings breakdown: the listing's photo + title, dates, the host's net and a
+ * status badge. Tapping it opens the listing ([onOpenListing], null when the id is unknown).
+ */
 @Composable
-private fun EarningRow(item: HostEarningItem) {
-    BoutiqueCard(modifier = Modifier.fillMaxWidth(), shadow = 6.dp) {
+private fun EarningRow(
+    item: HostEarningItem,
+    onOpenListing: (() -> Unit)?,
+    /** The preview this row started; null when it started none. */
+    guestPreviewState: GuestPreviewUiState?
+) {
+    val opening = guestPreviewState?.isLoading == true
+    BoutiqueCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onOpenListing?.let { open -> { if (!opening) open() } },
+        shadow = 6.dp
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                HostListingThumb(image = item.image, isOpening = opening)
+                Spacer(Modifier.width(12.dp))
                 Text(
                     item.title.ifBlank { "—" },
                     fontWeight = FontWeight.Bold,
                     color = Ink,
                     fontSize = 16.sp,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(8.dp))
                 MoneyStatusBadge(paidOut = item.isPaidOut, cancelled = item.cancelled)
+            }
+            guestPreviewState?.error?.let { message ->
+                Text(message, color = ErrorRed, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Icon(Icons.Filled.DateRange, null, tint = Muted, modifier = Modifier.size(16.dp))
